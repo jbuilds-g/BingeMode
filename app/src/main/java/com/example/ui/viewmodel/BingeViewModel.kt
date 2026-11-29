@@ -906,6 +906,11 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 }
             }
 
+            // Movies have no TV seasons; never fetch TV metadata for a movie ID.
+            if (initialShow.mediaType == "movie" || initialShow.status == "Movie") {
+                return@launch
+            }
+
             // Auto-heal in background:
             val tmdbId = initialShow.tmdbId
             if (tmdbId != null && _tmdbApiKey.value.isNotBlank()) {
