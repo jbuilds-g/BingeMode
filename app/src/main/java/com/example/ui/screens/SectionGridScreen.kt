@@ -426,7 +426,7 @@ fun SectionGridScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(
+                    if (item.canTrack(detailState?.dateOrSeason ?: item.releaseDate)) Button(
                         onClick = {
                             viewModel.trackDiscoveredShow(item, context)
                             selectedItem = null
