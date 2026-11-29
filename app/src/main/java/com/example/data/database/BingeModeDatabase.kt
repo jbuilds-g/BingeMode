@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.data.model.Setting
 
-@Database(entities = [Show::class, Setting::class], version = 5, exportSchema = false)
+@Database(entities = [Show::class, Setting::class], version = 6, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class BingeModeDatabase : RoomDatabase() {
     abstract fun showDao(): ShowDao
@@ -53,6 +53,13 @@ abstract class BingeModeDatabase : RoomDatabase() {
             }
         }
 
+        // Repair movie records created by older mapping paths without changing progress.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE shows SET mediaType = 'movie' WHERE status = 'Movie' AND mediaType != 'movie'")
+            }
+        }
+
         fun getDatabase(context: Context): BingeModeDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -60,7 +67,7 @@ abstract class BingeModeDatabase : RoomDatabase() {
                     BingeModeDatabase::class.java,
                     "bingemode_db"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
                 INSTANCE = instance
                 instance
