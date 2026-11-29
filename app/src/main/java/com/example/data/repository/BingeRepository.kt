@@ -221,7 +221,8 @@ class BingeRepository(context: Context) {
                     status = "Movie",
                     rating = item.voteAverage ?: 0.0,
                     seasonData = emptyList(),
-                    updated = System.currentTimeMillis()
+                    updated = System.currentTimeMillis(),
+                    releaseDate = item.releaseDate
                 )
             }
         } catch (e: Exception) {
@@ -244,7 +245,8 @@ class BingeRepository(context: Context) {
                 status = "Movie",
                 rating = details.voteAverage ?: 0.0,
                 seasonData = emptyList(),
-                updated = System.currentTimeMillis()
+                updated = System.currentTimeMillis(),
+                    releaseDate = details.releaseDate
             )
         } catch (e: Exception) {
             throw TmdbApiException("TMDB request failed", e)
@@ -296,7 +298,8 @@ class BingeRepository(context: Context) {
                     status = "Movie",
                     rating = item.voteAverage ?: 0.0,
                     seasonData = emptyList(),
-                    updated = System.currentTimeMillis()
+                    updated = System.currentTimeMillis(),
+                    releaseDate = item.releaseDate
                 )
             }
         } catch (e: Exception) {
