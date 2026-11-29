@@ -124,7 +124,7 @@ class BingeRepository(context: Context) {
                     title = title,
                     tmdbId = item.id,
                     poster = posterUrl,
-                    mediaType = item.mediaType,
+                    mediaType = if (item.mediaType == "movie") "movie" else "tv",
                     status = statusType,
                     rating = 0.0,
                     seasonData = emptyList(),
