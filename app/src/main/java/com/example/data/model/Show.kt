@@ -26,7 +26,16 @@ data class Show(
     val autoCheckCount: Int = 1,
     val autoCheckLastRun: Long = 0L,
     val watchedEpisodes: String = ""
-)
+) {
+    fun canTrack(release: String? = releaseDate): Boolean {
+        if (mediaType != "movie" && status != "Movie") return true
+        if (release == null || !Regex("\\d{4}-\\d{2}-\\d{2}").matches(release)) return false
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { isLenient = false }
+        return try {
+            format.parse(release) != null && release > format.format(java.util.Date())
+        } catch (_: java.text.ParseException) { false }
+    }
+}
 
 @JsonClass(generateAdapter = true)
 data class SeasonInfo(
