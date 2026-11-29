@@ -330,14 +330,29 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
 
     fun trackDiscoveredShow(discovered: Show, context: android.content.Context? = null) {
         viewModelScope.launch {
-            val isUpcomingMovie = discovered.mediaType == "movie" && (
-                discovered.rating <= 0.0 || 
-                listOf(1000001, 1000002, 1000003).contains(discovered.tmdbId) || 
-                discovered.title.contains("(2025)") || 
-                discovered.title.contains("(2026)") || 
-                discovered.title.contains("Fantastic Four") || 
-                discovered.title.contains("Avatar")
-            )
+            val isMovie = discovered.mediaType == "movie" || discovered.status == "Movie"
+            if (isMovie) {
+                val verified = try {
+                    if (_tmdbApiKey.value.isNotBlank() && discovered.tmdbId != null)
+                        repository.getMovieDetails(discovered.tmdbId)
+                    else null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (verified == null || !verified.canTrack()) {
+                    _toastMessage.value = "Only movies with a verified future release date can be tracked."
+                    return@launch
+                }
+                if (repository.getAllShowsList().any { it.mediaType == "movie" && it.tmdbId == verified.tmdbId }) {
+                    _toastMessage.value = "'${verified.title}' is already in your Watchlist!"
+                    return@launch
+                }
+                repository.saveShow(verified)
+                _toastMessage.value = "Added Movie '${verified.title}' to Watchlist!"
+                return@launch
+            }
 
             // Check if key is empty
             if (_tmdbApiKey.value.isBlank()) {
@@ -361,14 +376,6 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 )
                 repository.saveShow(newShow)
                 _toastMessage.value = "Added '${discovered.title}' to Watchlist!"
-                
-                if (isUpcomingMovie && context != null) {
-                    NotificationHelper.sendScheduledNotification(context, discovered.title)
-                    viewModelScope.launch {
-                        kotlinx.coroutines.delay(2500)
-                        NotificationHelper.sendAvailableNotification(context, discovered.title)
-                    }
-                }
                 return@launch
             }
 
@@ -391,27 +398,6 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                     }
                 }
                 _isDiscovering.value = false
-            } else {
-                _isDiscovering.value = true
-                discovered.tmdbId?.let { tmdbId ->
-                    val fullDetails = repository.getMovieDetails(tmdbId)
-                    if (fullDetails != null) {
-                        repository.saveShow(fullDetails)
-                        _toastMessage.value = "Added Movie '${fullDetails.title}' to Watchlist!"
-                    } else {
-                        repository.saveShow(discovered.copy(id = 0))
-                        _toastMessage.value = "Added Movie '${discovered.title}' to Watchlist!"
-                    }
-                }
-                _isDiscovering.value = false
-                
-                if (isUpcomingMovie && context != null) {
-                    NotificationHelper.sendScheduledNotification(context, discovered.title)
-                    viewModelScope.launch {
-                        kotlinx.coroutines.delay(2500)
-                        NotificationHelper.sendAvailableNotification(context, discovered.title)
-                    }
-                }
             }
         }
     }
