@@ -1993,7 +1993,7 @@ fun BingeDashboardScreen(
                         Text("Photos & Artwork")
                     }
 
-                    Button(
+                    if (item.canTrack(detailState?.dateOrSeason ?: item.releaseDate)) Button(
                         onClick = {
                             viewModel.trackDiscoveredShow(item, context)
                             selectedDiscoveryItem = null
@@ -2691,7 +2691,7 @@ fun DiscoveryCardWithTrack(
             Spacer(modifier = Modifier.height(6.dp))
 
             // 1-tap Track Button (Material 3 FilledTonalButton)
-            FilledTonalButton(
+            if (item.canTrack()) FilledTonalButton(
                 onClick = onTrackClick,
                 modifier = Modifier
                     .fillMaxWidth()
