@@ -341,7 +341,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
 
             // Check if key is empty
             if (_tmdbApiKey.value.isBlank()) {
-                val exists = repository.getAllShowsList().any { it.title.equals(discovered.title, ignoreCase = true) }
+                val exists = repository.getAllShowsList().any { it.mediaType == discovered.mediaType && it.title.equals(discovered.title, ignoreCase = true) }
                 if (exists) {
                     _toastMessage.value = "'${discovered.title}' is already in your Watchlist!"
                     return@launch
@@ -350,6 +350,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                     id = 0,
                     title = discovered.title,
                     tmdbId = discovered.tmdbId,
+                    mediaType = discovered.mediaType,
                     poster = discovered.poster,
                     status = discovered.status,
                     rating = discovered.rating,
@@ -371,13 +372,13 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 return@launch
             }
 
-            val exists = repository.getAllShowsList().any { it.tmdbId == discovered.tmdbId }
+            val exists = repository.getAllShowsList().any { discovered.tmdbId != null && it.tmdbId == discovered.tmdbId && it.mediaType == discovered.mediaType }
             if (exists) {
                 _toastMessage.value = "'${discovered.title}' is already in your Watchlist!"
                 return@launch
             }
 
-            if (discovered.status != "Movie") {
+            if (discovered.mediaType != "movie") {
                 _isDiscovering.value = true
                 discovered.tmdbId?.let { tmdbId ->
                     val fullDetails = repository.getTvShowDetails(tmdbId)
@@ -482,6 +483,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "Interstellar",
                 tmdbId = 157336,
                 poster = "https://image.tmdb.org/t/p/w500/gEU2Yth6uX6vSIGb6Zg7K7stb2R.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.4,
                 season = 1,
@@ -492,6 +494,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "Oppenheimer",
                 tmdbId = 872585,
                 poster = "https://image.tmdb.org/t/p/w500/8Gxv2gSjdh46g7asv56z0TdXfLq.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.1,
                 season = 1,
@@ -502,6 +505,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "Spider-Man: Across the Spider-Verse",
                 tmdbId = 569094,
                 poster = "https://image.tmdb.org/t/p/w500/8vtB7p8v6P02vCl68vPRQQDMLvY.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.4,
                 season = 1,
@@ -517,6 +521,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "Superman (2026)",
                 tmdbId = 1000001,
                 poster = "https://image.tmdb.org/t/p/w500/v96I7Pz4ZunInlW9jUee461Mekh.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 0.0,
                 season = 1,
@@ -528,6 +533,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "The Fantastic Four (2026)",
                 tmdbId = 1000002,
                 poster = "https://image.tmdb.org/t/p/w500/6vD9T78h99rR3j3lY6J7W7OqP5f.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 0.0,
                 season = 1,
@@ -539,6 +545,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "Avatar: Fire and Ash (2026)",
                 tmdbId = 1000003,
                 poster = "https://image.tmdb.org/t/p/w500/afvP76vQzXbN00E9D93YfD4Bv8C.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 0.0,
                 season = 1,
@@ -555,6 +562,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "The Shawshank Redemption",
                 tmdbId = 278,
                 poster = "https://image.tmdb.org/t/p/w500/9cqN00Gmq677Z864mAd66iZ6e6b.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.7,
                 season = 1,
@@ -565,6 +573,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "The Godfather",
                 tmdbId = 238,
                 poster = "https://image.tmdb.org/t/p/w500/3bhkrj6UGV2pa6ST976yFHFBgXW.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.7,
                 season = 1,
@@ -575,6 +584,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = "The Dark Knight",
                 tmdbId = 155,
                 poster = "https://image.tmdb.org/t/p/w500/qJ2tWGBi6EZYv76E9x7k3gR669t.jpg",
+                mediaType = "movie",
                 status = "Movie",
                 rating = 8.5,
                 season = 1,
@@ -833,6 +843,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 title = title,
                 tmdbId = tmdbId ?: currentShow?.tmdbId,
                 poster = poster ?: currentShow?.poster,
+                mediaType = if ((status ?: currentShow?.status) == "Movie") "movie" else currentShow?.mediaType ?: "tv",
                 status = status ?: currentShow?.status,
                 rating = if (rating > 0.0) rating else (currentShow?.rating ?: 0.0),
                 seasonData = if (seasonData.isNotEmpty()) seasonData else (currentShow?.seasonData ?: emptyList()),
