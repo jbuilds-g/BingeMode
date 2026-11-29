@@ -126,6 +126,7 @@ class BingeRepository(context: Context) {
                     poster = posterUrl,
                     mediaType = if (item.mediaType == "movie") "movie" else "tv",
                     status = statusType,
+                    releaseDate = if (item.mediaType == "movie") item.releaseDate else item.firstAirDate,
                     rating = 0.0,
                     seasonData = emptyList(),
                     updated = System.currentTimeMillis()
@@ -259,7 +260,6 @@ class BingeRepository(context: Context) {
         if (apiKey.isBlank()) return emptyList()
         return try {
             val response = tmdbService.getUpcomingMovies(apiKey, page, "US")
-            val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
             response.results.map { item ->
                 val posterUrl = item.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" }
                 Show(
@@ -275,7 +275,7 @@ class BingeRepository(context: Context) {
                 )
             }.filter { show ->
                 // Only include movies that are unreleased or releasing today/future
-                show.releaseDate == null || show.releaseDate.isBlank() || show.releaseDate >= todayStr
+                show.canTrack()
             }
         } catch (e: Exception) {
             throw TmdbApiException("TMDB request failed", e)
