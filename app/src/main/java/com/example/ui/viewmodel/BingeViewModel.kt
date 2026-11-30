@@ -110,6 +110,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         loadThemeMode()
         loadAutoMarkBanner()
         startAutoCheckScanner()
+        com.jbuilds.bingemode.MovieReleaseWorker.schedule(repository.context)
         startTmdbAutoUpdater()
         checkDueAutoChecks()
     }
@@ -349,7 +350,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                     _toastMessage.value = "'${verified.title}' is already in your Watchlist!"
                     return@launch
                 }
-                repository.saveShow(verified)
+                repository.saveShow(verified.copy(releaseAlertPending = true))
                 _toastMessage.value = "Added Movie '${verified.title}' to Watchlist!"
                 return@launch
             }
@@ -1311,31 +1312,9 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                         val showsList = repository.getAllShowsList()
                         for (show in showsList) {
                             val tmdbId = show.tmdbId ?: continue
-                            val isMovie = show.mediaType == "movie"
-                            if (isMovie) {
-                                try {
-                                    val freshMovie = repository.getMovieDetails(tmdbId)
-                                    if (freshMovie != null) {
-                                        val freshShow = repository.getShowById(show.id) ?: continue
-                                        val updatedShow = freshShow.copy(
-                                            title = freshMovie.title,
-                                            poster = freshMovie.poster ?: freshShow.poster,
-                                            status = freshMovie.status,
-                                            rating = if (freshShow.rating == 0.0) freshMovie.rating else freshShow.rating,
-                                            releaseDate = freshMovie.releaseDate,
-                                            updated = System.currentTimeMillis()
-                                        )
-                                        if (updatedShow != freshShow) {
-                                            repository.saveShow(updatedShow)
-                                            if (_activeChecklistShow.value?.id == show.id) {
-                                                _activeChecklistShow.value = updatedShow
-                                            }
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            } else {
+                            // Movie release metadata is owned by MovieReleaseWorker.
+                            if (show.isMovie()) continue
+                            run {
                                 try {
                                     val freshTv = repository.getTvShowDetails(tmdbId)
                                     if (freshTv != null) {
