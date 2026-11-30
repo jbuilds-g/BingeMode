@@ -25,7 +25,8 @@ data class Show(
     val autoCheckType: String = "daily",
     val autoCheckCount: Int = 1,
     val autoCheckLastRun: Long = 0L,
-    val watchedEpisodes: String = ""
+    val watchedEpisodes: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "0") val releaseAlertPending: Boolean = false
 ) {
     fun isMovie(): Boolean = mediaType == "movie" || status == "Movie"
 
