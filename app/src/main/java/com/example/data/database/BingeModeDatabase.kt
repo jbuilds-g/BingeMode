@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.data.model.Setting
 
-@Database(entities = [Show::class, Setting::class], version = 6, exportSchema = false)
+@Database(entities = [Show::class, Setting::class], version = 7, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class BingeModeDatabase : RoomDatabase() {
     abstract fun showDao(): ShowDao
@@ -60,6 +60,14 @@ abstract class BingeModeDatabase : RoomDatabase() {
             }
         }
 
+        // Keep existing tracking data. Only arm known future movie releases.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shows ADD COLUMN releaseAlertPending INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE shows SET releaseAlertPending = 1 WHERE (mediaType = 'movie' OR status = 'Movie') AND tmdbId IS NOT NULL AND releaseDate > date('now', 'localtime')")
+            }
+        }
+
         fun getDatabase(context: Context): BingeModeDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -67,7 +75,7 @@ abstract class BingeModeDatabase : RoomDatabase() {
                     BingeModeDatabase::class.java,
                     "bingemode_db"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
                 INSTANCE = instance
                 instance
