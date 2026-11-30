@@ -177,7 +177,7 @@ object AutoCheckHelper {
      * Schedules an AlarmManager alarm for the next occurrence of this show's auto-check.
      */
     fun scheduleNextAlarm(context: Context, show: Show) {
-        if (!show.autoCheckEnabled || EpisodeTracker.isEntireShowCompleted(show)) {
+        if (show.isMovie() || !show.autoCheckEnabled || EpisodeTracker.isEntireShowCompleted(show)) {
             cancelAlarm(context, show.id)
             return
         }
@@ -247,7 +247,7 @@ object AutoCheckHelper {
      * Returns Pair(episodesToMark, newLastRunTimestamp).
      */
     fun evaluateAutoCheck(show: Show, nowMs: Long): Pair<Int, Long> {
-        if (!show.autoCheckEnabled || EpisodeTracker.isEntireShowCompleted(show)) {
+        if (show.isMovie() || !show.autoCheckEnabled || EpisodeTracker.isEntireShowCompleted(show)) {
             return Pair(0, show.autoCheckLastRun)
         }
 
@@ -358,6 +358,7 @@ object AutoCheckHelper {
         tmdbApiKey: String
     ): Boolean {
         val currentShow = repository.getShowById(showId) ?: return false
+        if (currentShow.isMovie()) return false
 
         // Guard: check if show is already completed
         if (EpisodeTracker.isEntireShowCompleted(currentShow)) {
@@ -551,7 +552,7 @@ object AutoCheckHelper {
         var triggeredCount = 0
 
         for (show in shows) {
-            if (show.autoCheckEnabled) {
+            if (!show.isMovie() && show.autoCheckEnabled) {
                 val (addEps, nextLastRun) = evaluateAutoCheck(show, nowMs)
                 if (addEps > 0) {
                     val success = processAutoCheck(
