@@ -27,14 +27,26 @@ data class Show(
     val autoCheckLastRun: Long = 0L,
     val watchedEpisodes: String = ""
 ) {
-    fun canTrack(release: String? = releaseDate): Boolean {
-        if (mediaType != "movie" && status != "Movie") return true
-        if (release == null || !Regex("\\d{4}-\\d{2}-\\d{2}").matches(release)) return false
-        val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { isLenient = false }
+    fun isMovie(): Boolean = mediaType == "movie" || status == "Movie"
+
+    fun daysUntilRelease(release: String? = releaseDate): Long? {
+        if (release == null || !Regex("\\d{4}-\\d{2}-\\d{2}").matches(release)) return null
+        val localFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val today = localFormat.format(java.util.Date())
+        val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+            isLenient = false
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
         return try {
-            format.parse(release) != null && release > format.format(java.util.Date())
-        } catch (_: java.text.ParseException) { false }
+            val target = format.parse(release) ?: return null
+            val current = format.parse(today) ?: return null
+            (target.time - current.time) / 86400000L
+        } catch (_: java.text.ParseException) { null }
     }
+
+    fun canTrack(release: String? = releaseDate): Boolean =
+        !isMovie() || (daysUntilRelease(release) ?: 0L) > 0L
+
 }
 
 @JsonClass(generateAdapter = true)
