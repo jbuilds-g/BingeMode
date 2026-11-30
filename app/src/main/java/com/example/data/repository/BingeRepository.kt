@@ -56,6 +56,21 @@ class BingeRepository(context: Context) {
         return showDao.insertShow(show.copy(updated = System.currentTimeMillis()))
     }
 
+    suspend fun updateMovieRelease(tracked: Show, fresh: Show): Show? {
+        val tmdbId = tracked.tmdbId ?: return null
+        if (!tracked.isMovie() || !fresh.isMovie() || fresh.tmdbId != tmdbId) return null
+        val validDate = fresh.releaseDate?.takeIf { fresh.daysUntilRelease(it) != null }
+        val changed = showDao.updateMovieRelease(tracked.id, tmdbId, fresh.title, fresh.poster,
+            fresh.rating, validDate, fresh.canTrack())
+        return if (changed == 1) showDao.getShowById(tracked.id) else null
+    }
+
+    suspend fun markMovieReleaseNotified(show: Show) {
+        val tmdbId = show.tmdbId ?: return
+        val releaseDate = show.releaseDate ?: return
+        showDao.markMovieReleaseNotified(show.id, tmdbId, releaseDate)
+    }
+
     suspend fun deleteShow(show: Show) {
         showDao.deleteShow(show)
     }
