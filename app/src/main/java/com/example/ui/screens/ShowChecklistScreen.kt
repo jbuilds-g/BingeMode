@@ -109,7 +109,7 @@ fun ShowChecklistScreen(
         } else {
             val show = showState!!
             val currentSeasonDetails = show.seasonData.find { s -> s.number == show.season }
-            val isMovie = show.status == "Movie"
+            val isMovie = show.isMovie()
             val episodeNamesList = currentSeasonDetails?.episodeList ?: emptyList()
             
             val sequentialAutoFill by viewModel.sequentialAutoFill.collectAsState()
@@ -127,7 +127,7 @@ fun ShowChecklistScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (autoMarkBanner != null && autoMarkBanner?.showId == show.id) {
+                if (!isMovie && autoMarkBanner != null && autoMarkBanner?.showId == show.id) {
                     val banner = autoMarkBanner!!
                     Card(
                         colors = CardDefaults.cardColors(
@@ -201,375 +201,7 @@ fun ShowChecklistScreen(
                 }
 
             if (isMovie) {
-                // RENDER GORGEOUS THEATRE/CINEMATIC TRACKING CANVAS FOR MOVIES
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Movie Hero / Cinematic Status Card
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            ),
-                            shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .elementBorder(RoundedCornerShape(24.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(80.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(
-                                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                                colors = listOf(
-                                                    MaterialTheme.colorScheme.primary,
-                                                    MaterialTheme.colorScheme.secondary
-                                                )
-                                            )
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (show.poster != null) {
-                                        MediaImage(
-                                            model = show.poster,
-                                            contentDescription = show.title,
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                            enableViewer = true,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = show.title,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 20.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Theatrical Feature Film Tracker",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = if (watchedCount >= 1) "Status: Completed" else "Status: Unwatched",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Icon(
-                                            imageVector = if (watchedCount >= 1) Icons.Rounded.CheckCircle else Icons.Rounded.VisibilityOff,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = if (watchedCount >= 1) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Interactive Watch Tracker Switch Row
-                    item {
-                        val isWatched = if (sequentialAutoFill) {
-                            show.episode >= 1
-                        } else {
-                            if (show.watchedEpisodes.isNotBlank()) true else show.episode >= 1
-                        }
-                        
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isWatched) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .elementBorder(RoundedCornerShape(20.dp))
-                                .clickable {
-                                    viewModel.setWatchedEpisode(show.id, if (isWatched) 0 else 1)
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isWatched) "Completed Watching!" else "Mark Movie as Watched",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        color = if (isWatched) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = if (isWatched) "You enjoyed this film! Toggle to clear history." else "Have you sat through this film? Mark off to complete.",
-                                        fontSize = 12.sp,
-                                        color = if (isWatched) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = isWatched,
-                                    onCheckedChange = {
-                                        viewModel.setWatchedEpisode(show.id, if (isWatched) 0 else 1)
-                                    },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    // Interactive Rating Slider / Stars Selector
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .elementBorder(RoundedCornerShape(20.dp))
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Text(
-                                    text = "Personal critique score",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    letterSpacing = 1.sp
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Your Rating: ",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        if (show.rating > 0.0) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Star,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
-                                        Text(
-                                            text = if (show.rating > 0.0) "${show.rating.toString().take(3)} / 10" else "Not Rated Yet",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    (2..10 step 2).forEach { scoreIndex ->
-                                        val score = scoreIndex.toDouble()
-                                        val isSelected = show.rating >= score - 1.0
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(36.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                                )
-                                                .clickable {
-                                                    viewModel.updateShowRating(show.id, score)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Star,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(12.dp),
-                                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    text = "${score.toInt()}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Popcorn & Cinematic Experience Milestones Checklist
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                            ),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .elementBorder(RoundedCornerShape(20.dp))
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Text(
-                                    text = "Cinematic extra checklist",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    letterSpacing = 1.sp
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                var imaxChecked by remember { mutableStateOf(false) }
-                                var snackChecked by remember { mutableStateOf(false) }
-                                var friendsChecked by remember { mutableStateOf(false) }
-                                var creditsChecked by remember { mutableStateOf(false) }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { imaxChecked = !imaxChecked }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Checkbox(checked = imaxChecked, onCheckedChange = { imaxChecked = it })
-                                    Column {
-                                        Text("IMAX Premium Format", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("Experienced on high-definition big screen", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { snackChecked = !snackChecked }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Checkbox(checked = snackChecked, onCheckedChange = { snackChecked = it })
-                                    Column {
-                                        Text("Popcorn & Soda Combo", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("True theatrical snack setup", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { friendsChecked = !friendsChecked }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Checkbox(checked = friendsChecked, onCheckedChange = { friendsChecked = it })
-                                    Column {
-                                        Text("Cinema Watch Party", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("Shared with friends or movie community", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { creditsChecked = !creditsChecked }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Checkbox(checked = creditsChecked, onCheckedChange = { creditsChecked = it })
-                                    Column {
-                                        Text("Stayed through Post-Credits", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("Listened to soundtrack and saw teaser scenes", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Actions Row (Delete & Edit)
-                    item {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Button(
-                                onClick = { showDeleteConfirm = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                ),
-                                shape = RoundedCornerShape(100.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Delete Movie", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            if (show.tmdbId == null) {
-                                Button(
-                                    onClick = { onNavigateToEditShow(show.id) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    ),
-                                    shape = RoundedCornerShape(100.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Edit Info", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
+                MovieReleaseContent(show = show, onRemove = { showDeleteConfirm = true }, modifier = Modifier.weight(1f))
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -980,10 +612,10 @@ fun ShowChecklistScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete Tracked Series?", fontWeight = FontWeight.Bold) },
+            title = { Text(if (showState?.isMovie() == true) "Stop tracking movie?" else "Delete Tracked Series?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Are you sure you want to delete '${showState?.title}'? All tracked session history will be forgotten."
+                    if (showState?.isMovie() == true) "Remove '${showState?.title}' from tracking?" else "Are you sure you want to delete '${showState?.title}'? All tracked session history will be forgotten."
                 )
             },
             confirmButton = {
@@ -1000,7 +632,7 @@ fun ShowChecklistScreen(
                         contentColor = Color.White
                     )
                 ) {
-                    Text("Delete Tracked Show")
+                    Text(if (showState?.isMovie() == true) "Stop tracking" else "Delete Tracked Show")
                 }
             },
             dismissButton = {
@@ -1146,6 +778,94 @@ fun ShowChecklistScreen(
         )
     }
 }
+}
+
+@Composable
+private fun MovieReleaseContent(show: Show, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    val days by produceState(initialValue = show.daysUntilRelease(), key1 = show.releaseDate) {
+        while (true) {
+            value = show.daysUntilRelease()
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    val remaining = days
+    val status = when {
+        remaining == null -> "Release date unavailable"
+        remaining > 0L -> "Upcoming release"
+        remaining == 0L -> "Releases today"
+        else -> "Release date passed"
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth().elementBorder(RoundedCornerShape(24.dp))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.width(108.dp).aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (show.poster != null) {
+                            MediaImage(model = show.poster, contentDescription = show.title,
+                                contentScale = ContentScale.Crop, enableViewer = true, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(36.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(show.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(status, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        Text("Release date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (remaining == null) "Unknown" else show.releaseDate.orEmpty(), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().elementBorder(RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(if (remaining != null && remaining > 0L) "Countdown to release" else status,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                    if (remaining != null && remaining > 0L) {
+                        Text(remaining.toString(), fontSize = 48.sp, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(if (remaining == 1L) "day remaining" else "days remaining",
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    } else {
+                        Text(if (remaining == null) "Waiting for a confirmed date." else "Based on the listed release date.",
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onRemove, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Stop tracking")
+            }
+        }
+    }
 }
 
 @Composable
