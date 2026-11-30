@@ -331,11 +331,11 @@ fun BingeDashboardScreen(
                     }
                     var isStatsExpanded by remember { mutableStateOf(false) }
 
-                    val tvShowsTracked = shows.filter { it.status != "Movie" }
-                    val moviesTracked = shows.filter { it.status == "Movie" }
+                    val tvShowsTracked = shows.filter { !it.isMovie() }
+                    val moviesTracked = shows.filter { it.isMovie() }
                     val completedTracked = shows.filter { show ->
-                        if (show.status == "Movie") {
-                            show.episode >= 1
+                        if (show.isMovie()) {
+                            false
                         } else {
                             val currentSeasonObj = show.seasonData.find { s -> s.number == show.season }
                             val totalEpisodes = currentSeasonObj?.episodes ?: 0
@@ -343,10 +343,10 @@ fun BingeDashboardScreen(
                         }
                     }
 
-                    val totalEpisodesWatched = shows.sumOf { it.episode }
+                    val totalEpisodesWatched = tvShowsTracked.sumOf { it.episode }
                     val totalTrackedTitles = shows.size
-                    val completionPercent = if (totalTrackedTitles > 0) {
-                        (completedTracked.size.toFloat() / totalTrackedTitles.toFloat()).coerceIn(0f, 1f)
+                    val completionPercent = if (tvShowsTracked.isNotEmpty()) {
+                        (completedTracked.size.toFloat() / tvShowsTracked.size.toFloat()).coerceIn(0f, 1f)
                     } else 0f
 
                     Column(modifier = Modifier.fillMaxSize()) {
@@ -479,7 +479,7 @@ fun BingeDashboardScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text("Overall Completion", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("Series Completion", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text("${(completionPercent * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             }
                                             LinearProgressIndicator(
@@ -2309,7 +2309,29 @@ fun ShowGridCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                if (show.seasonData.isNotEmpty()) {
+                if (show.isMovie()) {
+                    val days by produceState(initialValue = show.daysUntilRelease(), key1 = show.releaseDate) {
+                        while (true) {
+                            value = show.daysUntilRelease()
+                            kotlinx.coroutines.delay(60_000L)
+                        }
+                    }
+                    val remaining = days
+                    Text(
+                        text = when {
+                            remaining == null -> "Release date unknown"
+                            remaining > 0L -> if (remaining == 1L) "1 day until release" else "$remaining days until release"
+                            remaining == 0L -> "Releases today"
+                            else -> "Release date passed"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (remaining != null) {
+                        Text(show.releaseDate.orEmpty(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else if (show.seasonData.isNotEmpty()) {
                     val currentSeasonObj = show.seasonData.find { s -> s.number == show.season }
                     val totalEpisodes = currentSeasonObj?.episodes ?: 0
                     val isFinished = totalEpisodes > 0 && show.episode >= totalEpisodes
