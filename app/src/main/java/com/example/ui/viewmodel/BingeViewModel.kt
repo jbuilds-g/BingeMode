@@ -351,6 +351,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                     return@launch
                 }
                 repository.saveShow(verified.copy(releaseAlertPending = true))
+                com.jbuilds.bingemode.MovieReleaseWorker.schedule(repository.context)
                 _toastMessage.value = "Added Movie '${verified.title}' to Watchlist!"
                 return@launch
             }
@@ -1314,38 +1315,36 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                             val tmdbId = show.tmdbId ?: continue
                             // Movie release metadata is owned by MovieReleaseWorker.
                             if (show.isMovie()) continue
-                            run {
-                                try {
-                                    val freshTv = repository.getTvShowDetails(tmdbId)
-                                    if (freshTv != null) {
-                                        val freshShow = repository.getShowById(show.id) ?: continue
-                                        val freshSeasonData = freshTv.seasonData
-                                        val mergedSeasonData = freshSeasonData.map { freshSeason ->
-                                            val existingSeason = freshShow.seasonData.find { s -> s.number == freshSeason.number }
-                                            if (existingSeason != null) {
-                                                freshSeason.copy(episodeList = existingSeason.episodeList)
-                                            } else {
-                                                freshSeason
-                                            }
-                                        }
-                                        val updatedShow = freshShow.copy(
-                                            title = freshTv.title,
-                                            poster = freshTv.poster ?: freshShow.poster,
-                                            status = freshTv.status,
-                                            seasonData = mergedSeasonData,
-                                            releaseDate = freshTv.releaseDate,
-                                            updated = System.currentTimeMillis()
-                                        )
-                                        if (updatedShow != freshShow) {
-                                            repository.saveShow(updatedShow)
-                                            if (_activeChecklistShow.value?.id == show.id) {
-                                                _activeChecklistShow.value = updatedShow
-                                            }
+                            try {
+                                val freshTv = repository.getTvShowDetails(tmdbId)
+                                if (freshTv != null) {
+                                    val freshShow = repository.getShowById(show.id) ?: continue
+                                    val freshSeasonData = freshTv.seasonData
+                                    val mergedSeasonData = freshSeasonData.map { freshSeason ->
+                                        val existingSeason = freshShow.seasonData.find { s -> s.number == freshSeason.number }
+                                        if (existingSeason != null) {
+                                            freshSeason.copy(episodeList = existingSeason.episodeList)
+                                        } else {
+                                            freshSeason
                                         }
                                     }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    val updatedShow = freshShow.copy(
+                                        title = freshTv.title,
+                                        poster = freshTv.poster ?: freshShow.poster,
+                                        status = freshTv.status,
+                                        seasonData = mergedSeasonData,
+                                        releaseDate = freshTv.releaseDate,
+                                        updated = System.currentTimeMillis()
+                                    )
+                                    if (updatedShow != freshShow) {
+                                        repository.saveShow(updatedShow)
+                                        if (_activeChecklistShow.value?.id == show.id) {
+                                            _activeChecklistShow.value = updatedShow
+                                        }
+                                    }
                                 }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
                             kotlinx.coroutines.delay(1000)
                         }
