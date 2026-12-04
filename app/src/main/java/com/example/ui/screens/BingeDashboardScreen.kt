@@ -170,7 +170,7 @@ fun BingeDashboardScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(64.dp)
+                        .height(76.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -2506,7 +2506,7 @@ fun ExpressivePillNavItem(
 
     Box(
         modifier = Modifier
-            .height(52.dp)
+            .fillMaxHeight()
             .widthIn(min = 56.dp)
             .clip(CircleShape)
             .background(containerColor)
@@ -2522,7 +2522,7 @@ fun ExpressivePillNavItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(26.dp)
             )
             androidx.compose.animation.AnimatedVisibility(
                 visible = selected && !hideNavLabels,
