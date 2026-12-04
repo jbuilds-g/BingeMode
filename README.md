@@ -64,3 +64,6 @@ BingeMode is under active development. Bug reports, feedback, and contributions 
 ## Third-party services
 
 Movie and television metadata is provided through [The Movie Database (TMDB)](https://www.themoviedb.org/). BingeMode is not endorsed or certified by TMDB.
+
+> [!NOTE]
+> The core logic and application code were generated with **AI** under my supervision and direction.
