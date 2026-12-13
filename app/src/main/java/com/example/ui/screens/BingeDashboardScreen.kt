@@ -1201,7 +1201,7 @@ fun BingeDashboardScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     items(upcomingMovies, key = { it.tmdbId ?: it.id }) { mv ->
-                                        DiscoveryCard(item = mv) {
+                                        DiscoveryCard(item = mv, showRegionalMovieDate = true) {
                                             selectedDiscoveryItem = mv
                                         }
                                     }
@@ -1767,7 +1767,7 @@ fun BingeDashboardScreen(
             detailState = null
             viewModel.fetchDiscoveryDetail(
                 tmdbId = item.tmdbId ?: 0,
-                isMovie = item.status == "Movie"
+                isMovie = item.isMovie()
             ) { detail ->
                 detailState = detail
                 isDetailLoading = false
@@ -1857,7 +1857,7 @@ fun BingeDashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             
-                            val isMovie = item.status == "Movie"
+                            val isMovie = item.isMovie()
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1993,7 +1993,7 @@ fun BingeDashboardScreen(
                         Text("Photos & Artwork")
                     }
 
-                    if (item.canTrack(detailState?.dateOrSeason ?: item.releaseDate)) Button(
+                    if (!item.isMovie() || (detailState != null && item.canTrack(detailState?.dateOrSeason))) Button(
                         onClick = {
                             viewModel.trackDiscoveredShow(item, context)
                             selectedDiscoveryItem = null
@@ -2030,6 +2030,7 @@ fun BingeDashboardScreen(
 @Composable
 fun DiscoveryCard(
     item: Show,
+    showRegionalMovieDate: Boolean = false,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -2152,7 +2153,7 @@ fun DiscoveryCard(
                 textAlign = TextAlign.Center
             )
 
-            if (!item.releaseDate.isNullOrBlank()) {
+            if ((!item.isMovie() || showRegionalMovieDate) && !item.releaseDate.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = item.releaseDate,
@@ -2700,7 +2701,7 @@ fun DiscoveryCardWithTrack(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (!item.releaseDate.isNullOrBlank()) {
+            if (!item.isMovie() && !item.releaseDate.isNullOrBlank()) {
                 Text(
                     text = item.releaseDate,
                     fontSize = 10.sp,
@@ -2713,8 +2714,8 @@ fun DiscoveryCardWithTrack(
             Spacer(modifier = Modifier.height(6.dp))
 
             // 1-tap Track Button (Material 3 FilledTonalButton)
-            if (item.canTrack()) FilledTonalButton(
-                onClick = onTrackClick,
+            FilledTonalButton(
+                onClick = if (item.isMovie()) onCardClick else onTrackClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp),
@@ -2732,12 +2733,12 @@ fun DiscoveryCardWithTrack(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = if (isTracked) Icons.Rounded.Check else Icons.Rounded.Add,
+                        imageVector = if (item.isMovie()) Icons.Rounded.Movie else if (isTracked) Icons.Rounded.Check else Icons.Rounded.Add,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = if (isTracked) "Tracked" else "Track",
+                        text = if (item.isMovie()) "Release info" else if (isTracked) "Tracked" else "Track",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
