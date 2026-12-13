@@ -98,14 +98,10 @@ fun ShowChecklistScreen(
         }
     ) { innerPadding ->
         if (isLoading || showState == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            DetailSkeleton(
+                modifier = Modifier.padding(innerPadding).padding(horizontal = 16.dp, vertical = 8.dp),
+                checklist = true
+            )
         } else {
             val show = showState!!
             val currentSeasonDetails = show.seasonData.find { s -> s.number == show.season }

@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
@@ -73,8 +76,10 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
     private val _popularTvShows = MutableStateFlow<List<Show>>(emptyList())
     val popularTvShows: StateFlow<List<Show>> = _popularTvShows.asStateFlow()
 
-    private val _isDiscovering = MutableStateFlow(false)
-    val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
+    private val _discoveryState = MutableStateFlow(DiscoveryState.RESTORING)
+    val discoveryState = _discoveryState.asStateFlow()
+    private var discoveryJob: Job? = null
+    private var searchJob: Job? = null
 
     private val _searchResults = MutableStateFlow<List<Show>>(emptyList())
     val searchResults: StateFlow<List<Show>> = _searchResults.asStateFlow()
@@ -235,74 +240,52 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
 
     private fun loadApiKey() {
         viewModelScope.launch {
-            _tmdbApiKey.value = repository.getSetting("tmdb_key") ?: ""
+            _tmdbApiKey.value = repository.getSetting("tmdb_key").orEmpty().trim()
             loadDiscoveryFeed()
         }
     }
 
     fun saveApiKey(key: String) {
         viewModelScope.launch {
-            repository.saveSetting("tmdb_key", key)
-            _tmdbApiKey.value = key
-            _toastMessage.value = "Settings Saved!"
+            val trimmed = key.trim()
+            repository.saveSetting("tmdb_key", trimmed)
+            _tmdbApiKey.value = trimmed
+            _toastMessage.value = if (trimmed.isEmpty()) "API key removed" else "API key saved"
             loadDiscoveryFeed()
         }
     }
 
     fun loadDiscoveryFeed() {
-        viewModelScope.launch {
-            if (_tmdbApiKey.value.isBlank()) {
-                if (com.jbuilds.bingemode.BuildConfig.DEBUG) {
-                    _trendingTvShows.value = getMockTvShows()
-                    _trendingMovies.value = getMockMovies()
-                    _upcomingMovies.value = getMockUpcomingMovies()
-                    _topRatedMovies.value = getMockTopRatedMovies()
-                    _topRatedTvShows.value = getMockTopRatedTvShows()
-                    _popularTvShows.value = getMockPopularTvShows()
-                } else {
-                    _trendingTvShows.value = emptyList()
-                    _trendingMovies.value = emptyList()
-                    _upcomingMovies.value = emptyList()
-                    _topRatedMovies.value = emptyList()
-                    _topRatedTvShows.value = emptyList()
-                    _popularTvShows.value = emptyList()
-                }
-                return@launch
-            }
-            _isDiscovering.value = true
-            try {
+        discoveryJob?.cancel()
+        onSearchQueryChanged("")
+        discoveryJob = viewModelScope.launch {
+            _trendingTvShows.value = emptyList()
+            _trendingMovies.value = emptyList()
+            _upcomingMovies.value = emptyList()
+            _topRatedMovies.value = emptyList()
+            _topRatedTvShows.value = emptyList()
+            _popularTvShows.value = emptyList()
+
+            discoveryStates(_tmdbApiKey.value) {
                 val tvList = repository.getTrendingTv()
                 val movieList = repository.getTrendingMovies()
                 val upcomingList = repository.getUpcomingMovies()
                 val topRatedMovieList = repository.getTopRatedMovies()
                 val topRatedTvList = repository.getTopRatedTv()
                 val popularTvList = repository.getPopularTv()
+                ensureActive()
 
-                _trendingTvShows.value = if (tvList.isNotEmpty()) tvList else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockTvShows() else emptyList()
-                _trendingMovies.value = if (movieList.isNotEmpty()) movieList else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockMovies() else emptyList()
-                
-                // Filter out any upcoming movie that already exists in trending to ensure zero duplicates
                 val trendingIds = movieList.mapNotNull { it.tmdbId }.toSet()
                 val trendingTitles = movieList.map { it.title.lowercase().trim() }.toSet()
-                val filteredUpcoming = upcomingList.filter { 
+                _trendingTvShows.value = tvList
+                _trendingMovies.value = movieList
+                _upcomingMovies.value = upcomingList.filter {
                     it.tmdbId !in trendingIds && it.title.lowercase().trim() !in trendingTitles
                 }
-                _upcomingMovies.value = if (filteredUpcoming.isNotEmpty()) filteredUpcoming else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockUpcomingMovies() else emptyList()
-                
-                _topRatedMovies.value = if (topRatedMovieList.isNotEmpty()) topRatedMovieList else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockTopRatedMovies() else emptyList()
-                _topRatedTvShows.value = if (topRatedTvList.isNotEmpty()) topRatedTvList else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockTopRatedTvShows() else emptyList()
-                _popularTvShows.value = if (popularTvList.isNotEmpty()) popularTvList else if (com.jbuilds.bingemode.BuildConfig.DEBUG) getMockPopularTvShows() else emptyList()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _trendingTvShows.value = emptyList()
-                _trendingMovies.value = emptyList()
-                _upcomingMovies.value = emptyList()
-                _topRatedMovies.value = emptyList()
-                _topRatedTvShows.value = emptyList()
-                _popularTvShows.value = emptyList()
-            } finally {
-                _isDiscovering.value = false
-            }
+                _topRatedMovies.value = topRatedMovieList
+                _topRatedTvShows.value = topRatedTvList
+                _popularTvShows.value = popularTvList
+            }.collect { _discoveryState.value = it }
         }
     }
 
@@ -317,14 +300,16 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         }
     }
 
-    fun fetchDiscoveryDetail(tmdbId: Int, isMovie: Boolean, onComplete: (com.jbuilds.bingemode.data.repository.DiscoveryDetail) -> Unit) {
+    fun fetchDiscoveryDetail(tmdbId: Int, isMovie: Boolean, onComplete: (com.jbuilds.bingemode.data.repository.DiscoveryDetail?) -> Unit) {
         viewModelScope.launch {
-            try {
-                onComplete(repository.getDiscoveryDetail(tmdbId, isMovie))
+            val detail = try {
+                repository.getDiscoveryDetail(tmdbId, isMovie)
             } catch (e: Exception) {
-                e.printStackTrace()
+                ensureActive()
                 _toastMessage.value = "TMDB details request failed."
+                null
             }
+            onComplete(detail)
         }
     }
 
@@ -388,7 +373,6 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
             }
 
             if (discovered.mediaType != "movie") {
-                _isDiscovering.value = true
                 discovered.tmdbId?.let { tmdbId ->
                     val fullDetails = repository.getTvShowDetails(tmdbId)
                     if (fullDetails != null) {
@@ -399,240 +383,8 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                         _toastMessage.value = "Added '${discovered.title}' to Watchlist!"
                     }
                 }
-                _isDiscovering.value = false
             }
         }
-    }
-
-    private fun getMockTvShows(): List<Show> {
-        return listOf(
-            Show(
-                id = -1,
-                title = "Stranger Things",
-                tmdbId = 66732,
-                poster = "https://image.tmdb.org/t/p/w500/hx0QD076M9CE7Ge7j4o68g6Ofv9.jpg",
-                status = "Returning Series",
-                rating = 8.6,
-                seasonData = listOf(SeasonInfo(1, 8), SeasonInfo(2, 9), SeasonInfo(3, 8), SeasonInfo(4, 9)),
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -2,
-                title = "Breaking Bad",
-                tmdbId = 1399,
-                poster = "https://image.tmdb.org/t/p/w500/ztkUQv63U7vXY492z6vTT76S6Gz.jpg",
-                status = "Ended",
-                rating = 8.9,
-                seasonData = listOf(SeasonInfo(1, 7), SeasonInfo(2, 13), SeasonInfo(3, 13), SeasonInfo(4, 13), SeasonInfo(5, 16)),
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -3,
-                title = "The Last of Us",
-                tmdbId = 100088,
-                poster = "https://image.tmdb.org/t/p/w500/uKVKS7g9GCM6gCOvC9X7UAsg73q.jpg",
-                status = "Returning Series",
-                rating = 8.7,
-                seasonData = listOf(SeasonInfo(1, 9)),
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -4,
-                title = "Arcane",
-                tmdbId = 94605,
-                poster = "https://image.tmdb.org/t/p/w500/fqldcfctv06mfe686f377uq077Z.jpg",
-                status = "Returning Series",
-                rating = 8.8,
-                seasonData = listOf(SeasonInfo(1, 9), SeasonInfo(2, 9)),
-                season = 1,
-                episode = 0
-            )
-        )
-    }
-
-    private fun getMockMovies(): List<Show> {
-        return listOf(
-            Show(
-                id = -11,
-                title = "Dune: Part Two",
-                tmdbId = 693134,
-                poster = "https://image.tmdb.org/t/p/w500/cz062RhR639g8Y67UV56La6Ucrg.jpg",
-                mediaType = "movie",
-                    status = "Movie",
-                rating = 8.3,
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -12,
-                title = "Interstellar",
-                tmdbId = 157336,
-                poster = "https://image.tmdb.org/t/p/w500/gEU2Yth6uX6vSIGb6Zg7K7stb2R.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.4,
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -13,
-                title = "Oppenheimer",
-                tmdbId = 872585,
-                poster = "https://image.tmdb.org/t/p/w500/8Gxv2gSjdh46g7asv56z0TdXfLq.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.1,
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -14,
-                title = "Spider-Man: Across the Spider-Verse",
-                tmdbId = 569094,
-                poster = "https://image.tmdb.org/t/p/w500/8vtB7p8v6P02vCl68vPRQQDMLvY.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.4,
-                season = 1,
-                episode = 0
-            )
-        )
-    }
-
-    private fun getMockUpcomingMovies(): List<Show> {
-        return listOf(
-            Show(
-                id = -21,
-                title = "Superman (2026)",
-                tmdbId = 1000001,
-                poster = "https://image.tmdb.org/t/p/w500/v96I7Pz4ZunInlW9jUee461Mekh.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 0.0,
-                season = 1,
-                episode = 0,
-                releaseDate = "2026-07-10"
-            ),
-            Show(
-                id = -22,
-                title = "The Fantastic Four (2026)",
-                tmdbId = 1000002,
-                poster = "https://image.tmdb.org/t/p/w500/6vD9T78h99rR3j3lY6J7W7OqP5f.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 0.0,
-                season = 1,
-                episode = 0,
-                releaseDate = "2026-08-28"
-            ),
-            Show(
-                id = -23,
-                title = "Avatar: Fire and Ash (2026)",
-                tmdbId = 1000003,
-                poster = "https://image.tmdb.org/t/p/w500/afvP76vQzXbN00E9D93YfD4Bv8C.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 0.0,
-                season = 1,
-                episode = 0,
-                releaseDate = "2026-12-18"
-            )
-        )
-    }
-
-    private fun getMockTopRatedMovies(): List<Show> {
-        return listOf(
-            Show(
-                id = -31,
-                title = "The Shawshank Redemption",
-                tmdbId = 278,
-                poster = "https://image.tmdb.org/t/p/w500/9cqN00Gmq677Z864mAd66iZ6e6b.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.7,
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -32,
-                title = "The Godfather",
-                tmdbId = 238,
-                poster = "https://image.tmdb.org/t/p/w500/3bhkrj6UGV2pa6ST976yFHFBgXW.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.7,
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -33,
-                title = "The Dark Knight",
-                tmdbId = 155,
-                poster = "https://image.tmdb.org/t/p/w500/qJ2tWGBi6EZYv76E9x7k3gR669t.jpg",
-                mediaType = "movie",
-                status = "Movie",
-                rating = 8.5,
-                season = 1,
-                episode = 0
-            )
-        )
-    }
-
-    private fun getMockTopRatedTvShows(): List<Show> {
-        return listOf(
-            Show(
-                id = -41,
-                title = "Chernobyl",
-                tmdbId = 87108,
-                poster = "https://image.tmdb.org/t/p/w500/hlPhHdaO0gCOq9hKkS1vWjAorXg.jpg",
-                status = "Ended",
-                rating = 8.9,
-                seasonData = listOf(SeasonInfo(1, 5)),
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -42,
-                title = "Attack on Titan",
-                tmdbId = 1429,
-                poster = "https://image.tmdb.org/t/p/w500/qm99ovZid7Nq7shR82zQo6Y4VvN.jpg",
-                status = "Ended",
-                rating = 8.7,
-                seasonData = listOf(SeasonInfo(1, 25), SeasonInfo(2, 12), SeasonInfo(3, 22), SeasonInfo(4, 28)),
-                season = 1,
-                episode = 0
-            )
-        )
-    }
-
-    private fun getMockPopularTvShows(): List<Show> {
-        return listOf(
-            Show(
-                id = -51,
-                title = "House of the Dragon",
-                tmdbId = 94997,
-                poster = "https://image.tmdb.org/t/p/w500/77u1u3x7e7D1u7W7X2D1u7W7X.jpg",
-                status = "Returning Series",
-                rating = 8.4,
-                seasonData = listOf(SeasonInfo(1, 10), SeasonInfo(2, 8)),
-                season = 1,
-                episode = 0
-            ),
-            Show(
-                id = -52,
-                title = "Severance",
-                tmdbId = 95396,
-                poster = "https://image.tmdb.org/t/p/w500/7vS9S5eS97V58n7f3S9V58n7f3S.jpg",
-                status = "Returning Series",
-                rating = 8.4,
-                seasonData = listOf(SeasonInfo(1, 9), SeasonInfo(2, 10)),
-                season = 1,
-                episode = 0
-            )
-        )
     }
 
     private fun loadThemeMode() {
@@ -745,21 +497,22 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
     }
 
     fun onSearchQueryChanged(query: String) {
+        searchJob?.cancel()
         _searchQuery.value = query
-        if (query.isBlank()) {
-            _searchResults.value = emptyList()
-            return
-        }
-        viewModelScope.launch {
-            _isSearching.value = true
+        _searchResults.value = emptyList()
+        _isSearching.value = query.isNotBlank() && _tmdbApiKey.value.isNotBlank()
+        if (!_isSearching.value) return
+
+        searchJob = viewModelScope.launch {
             try {
-                _searchResults.value = repository.searchShows(query)
+                val results = repository.searchShows(query)
+                ensureActive()
+                _searchResults.value = results
             } catch (e: Exception) {
-                e.printStackTrace()
-                _searchResults.value = emptyList()
+                ensureActive()
                 _toastMessage.value = "TMDB search failed. Check your API key or network connection."
             } finally {
-                _isSearching.value = false
+                if (isActive) _isSearching.value = false
             }
         }
     }
@@ -775,8 +528,8 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 }
                 onComplete(showDetails)
             } catch (e: Exception) {
-                e.printStackTrace()
                 _toastMessage.value = "TMDB details request failed."
+                onComplete(null)
                 onComplete(null)
             }
         }

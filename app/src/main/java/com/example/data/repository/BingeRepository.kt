@@ -34,7 +34,10 @@ class BingeRepository(context: Context) {
         .build()
 
     private val okHttpClient = OkHttpClient.Builder()
-        .addInterceptor(HttpLoggingInterceptor().apply {
+        .addInterceptor(HttpLoggingInterceptor { message ->
+            // TMDB sends the API key in the query string, including in debug builds.
+            android.util.Log.d("TMDB", message.replace(Regex("api_key=[^& ]*"), "api_key=[redacted]"))
+        }.apply {
             level = if (com.jbuilds.bingemode.BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
         })
         .build()

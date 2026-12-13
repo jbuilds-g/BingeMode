@@ -71,6 +71,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.jbuilds.bingemode.ui.components.MediaImage
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
+import com.jbuilds.bingemode.ui.viewmodel.DiscoveryState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -754,6 +755,19 @@ fun BingeDashboardScreen(
                     }
                 }
             } else if (tab == 0) {
+                val discoveryState by viewModel.discoveryState.collectAsState()
+                when (discoveryState) {
+                    DiscoveryState.RESTORING -> return@AnimatedContent
+                    DiscoveryState.NEEDS_KEY, DiscoveryState.INVALID_KEY -> {
+                        DiscoverySetup(
+                            invalidKey = discoveryState == DiscoveryState.INVALID_KEY,
+                            onSave = viewModel::saveApiKey
+                        )
+                        return@AnimatedContent
+                    }
+                    else -> Unit
+                }
+
                 // DISCOVERY CAROUSELS VIEW
                 val tvShows by viewModel.trendingTvShows.collectAsState()
                 val movies by viewModel.trendingMovies.collectAsState()
@@ -761,7 +775,6 @@ fun BingeDashboardScreen(
                 val topRatedMovies by viewModel.topRatedMovies.collectAsState()
                 val topRatedTvShows by viewModel.topRatedTvShows.collectAsState()
                 val popularTvShows by viewModel.popularTvShows.collectAsState()
-                val isDiscovering by viewModel.isDiscovering.collectAsState()
                 val apiKey by viewModel.tmdbApiKey.collectAsState()
                 val searchQuery by viewModel.searchQuery.collectAsState()
                 val searchResults by viewModel.searchResults.collectAsState()
@@ -848,47 +861,6 @@ fun BingeDashboardScreen(
                         .padding(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    if (apiKey.isBlank()) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 16.dp)
-                                .elementBorder(RoundedCornerShape(16.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lightbulb,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Interactive Demo Feed",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Explore mode: shows curated releases. Add your TMDB Api Key in Settings options to stream live trending feeds!",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                        lineHeight = 16.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
- 
                     // Inline Discovery search: keep the query and results on this page.
                     OutlinedTextField(
                         value = searchQuery,
@@ -926,24 +898,7 @@ fun BingeDashboardScreen(
 
                     if (searchQuery.isNotBlank()) {
                         if (isSearching) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                                    Text(
-                                        text = "Searching...",
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            GridSkeleton(Modifier.padding(horizontal = 16.dp))
                         } else if (searchResults.isEmpty()) {
                             Box(
                                 modifier = Modifier
@@ -1029,21 +984,22 @@ fun BingeDashboardScreen(
                                 }
                             }
                         }
-                    } else if (isDiscovering) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp),
-                            contentAlignment = Alignment.Center
+                    } else if (discoveryState == DiscoveryState.LOADING) {
+                        FeedSkeleton()
+                    } else if (discoveryState == DiscoveryState.FAILED) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            Text("Couldn’t load Discover. Check your connection and try again.", textAlign = TextAlign.Center)
+                            TextButton(onClick = viewModel::loadDiscoveryFeed) { Text("Retry") }
                         }
                     } else {
                         // Spotlight Featured Banner
                         val featured = tvShows.firstOrNull() ?: movies.firstOrNull()
                         if (featured != null) {
                             Column(
-                                modifier = Modifier.padding(top = if (apiKey.isBlank()) 0.dp else 16.dp),
+                                modifier = Modifier.padding(top = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
@@ -1392,14 +1348,12 @@ fun BingeDashboardScreen(
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                if (movieResults.isEmpty()) {
+                                if (genreKey !in loadedGenreKeys && genreKey !in failedGenreKeys) {
+                                    GenreSkeleton()
+                                } else if (movieResults.isEmpty()) {
                                     Text(
-                                        text = when {
-                                            apiKey.isBlank() -> "Add a TMDB API key to browse genres."
-                                            genreKey in failedGenreKeys -> "Couldn't load this section. Tap to retry."
-                                            genreKey in loadedGenreKeys -> "No movies found."
-                                            else -> "Tap Load More Genres to browse this category."
-                                        },
+                                        text = if (genreKey in failedGenreKeys) "Couldn't load this section. Tap to retry."
+                                            else "No movies found.",
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -1424,14 +1378,12 @@ fun BingeDashboardScreen(
                                     color = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                if (tvResults.isEmpty()) {
+                                if (genreKey !in loadedGenreKeys && genreKey !in failedGenreKeys) {
+                                    GenreSkeleton()
+                                } else if (tvResults.isEmpty()) {
                                     Text(
-                                        text = when {
-                                            apiKey.isBlank() -> "Add a TMDB API key to browse genres."
-                                            genreKey in failedGenreKeys -> "Couldn't load this section. Tap to retry."
-                                            genreKey in loadedGenreKeys -> "No TV shows found."
-                                            else -> "Tap Load More Genres to browse this category."
-                                        },
+                                        text = if (genreKey in failedGenreKeys) "Couldn't load this section. Tap to retry."
+                                            else "No TV shows found.",
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -1593,24 +1545,7 @@ fun BingeDashboardScreen(
                     }
 
                     if (isSearching) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    text = "Searching TMDB catalog...",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        GridSkeleton()
                     } else if (searchQuery.isNotBlank() && searchResults.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -1752,7 +1687,7 @@ fun BingeDashboardScreen(
     if (selectedDiscoveryItem != null) {
         val item = selectedDiscoveryItem!!
         var detailState by remember { mutableStateOf<com.jbuilds.bingemode.data.repository.DiscoveryDetail?>(null) }
-        var isDetailLoading by remember { mutableStateOf(false) }
+        var isDetailLoading by remember { mutableStateOf(true) }
         val detailHeaderProgress by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (isDetailLoading) 0f else 1f,
             animationSpec = androidx.compose.animation.core.tween(
@@ -1789,22 +1724,7 @@ fun BingeDashboardScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (isDetailLoading) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(280.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Consulting TMDB Database...",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    DetailSkeleton()
                 } else {
                     Row(
                         modifier = Modifier
@@ -2844,18 +2764,7 @@ fun SearchBottomSheetDialog(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (isSearching) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(36.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 3.dp
-                    )
-                }
+                GridSkeleton()
             } else if (searchQuery.isNotBlank() && searchResults.isEmpty()) {
                 Box(
                     modifier = Modifier

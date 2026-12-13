@@ -17,12 +17,13 @@ BingeMode is an Android app for discovering movies and TV shows, keeping a watch
 
 ## TMDB setup
 
-A TMDB API key is optional for exploring the app's demo feed, but it is needed for live search and for retrieving cover art, episode names, and overview metadata.
+Discover needs a TMDB API key. You can still track shows manually without one.
 
-1. Create an account at [The Movie Database](https://www.themoviedb.org/).
-2. Generate a developer API key from your account settings.
-3. Open BingeMode and go to **Settings**.
-4. Expand the integrations section, enter your TMDB API key, and tap **Save Key**.
+1. Open **Discover** and tap **Open TMDB API settings**.
+2. Sign in to [TMDB](https://www.themoviedb.org/settings/api) and request a developer key if needed.
+3. Copy **API Key (v3 auth)**, paste it into Discover, and tap **Save and discover**.
+
+You can change or remove the key in **Settings**.
 
 Keep your API key private. Do not commit it to the repository.
 

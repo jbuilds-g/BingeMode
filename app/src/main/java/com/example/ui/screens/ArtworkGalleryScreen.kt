@@ -91,9 +91,7 @@ fun ArtworkGalleryScreen(
                 .padding(padding)
         ) {
             when {
-                isLoading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                isLoading -> FeedSkeleton(artwork = true)
                 categories.isEmpty() -> Text(
                     text = "No additional TMDB artwork available.",
                     modifier = Modifier.align(Alignment.Center),

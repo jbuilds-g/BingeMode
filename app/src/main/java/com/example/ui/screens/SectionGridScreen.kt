@@ -163,12 +163,7 @@ fun SectionGridScreen(
                 .padding(innerPadding)
         ) {
             if (isLoadingInitial) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+                GridSkeleton(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             } else {
                 LazyVerticalGrid(
                     state = gridState,
@@ -186,18 +181,7 @@ fun SectionGridScreen(
                     
                     if (isLoadingMore) {
                         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            }
+                            GridSkeleton(rows = 1)
                         }
                     }
                 }
@@ -209,7 +193,7 @@ fun SectionGridScreen(
     if (selectedItem != null) {
         val item = selectedItem!!
         var detailState by remember { mutableStateOf<com.jbuilds.bingemode.data.repository.DiscoveryDetail?>(null) }
-        var isDetailLoading by remember { mutableStateOf(false) }
+        var isDetailLoading by remember { mutableStateOf(true) }
 
         LaunchedEffect(selectedItem) {
             isDetailLoading = true
@@ -238,22 +222,7 @@ fun SectionGridScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (isDetailLoading) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(280.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Consulting TMDB Database...",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    DetailSkeleton()
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
