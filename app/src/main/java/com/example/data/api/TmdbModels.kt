@@ -21,7 +21,8 @@ data class TmdbSearchMultiResult(
     val title: String? = null,
     @Json(name = "poster_path") val posterPath: String? = null,
     @Json(name = "first_air_date") val firstAirDate: String? = null,
-    @Json(name = "release_date") val releaseDate: String? = null
+    @Json(name = "release_date") val releaseDate: String? = null,
+    @Json(name = "vote_average") val voteAverage: Double? = null
 )
 
 @JsonClass(generateAdapter = true)
