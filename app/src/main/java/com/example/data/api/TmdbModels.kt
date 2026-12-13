@@ -109,9 +109,48 @@ data class TmdbMovieDetails(
     val runtime: Int?,
     @Json(name = "vote_average") val voteAverage: Double?,
     @Json(name = "release_date") val releaseDate: String? = null,
-    val genres: List<TmdbGenre>? = null
+    val genres: List<TmdbGenre>? = null,
+    @Json(name = "release_dates") val releaseDates: TmdbReleaseDates? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class TmdbReleaseDates(val results: List<TmdbCountryReleaseDates> = emptyList())
+
+@JsonClass(generateAdapter = true)
+data class TmdbCountryReleaseDates(
+    @Json(name = "iso_3166_1") val country: String,
+    @Json(name = "release_dates") val dates: List<TmdbReleaseDate> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class TmdbReleaseDate(
+    @Json(name = "release_date") val date: String?,
+    val type: Int
+)
+
+/** Prefer general theatrical, then limited theatrical, then home releases.
+ * Do not substitute a festival premiere or another country's date.
+ */
+fun TmdbMovieDetails.regionalReleaseDate(country: String): String? {
+    val dates = releaseDates?.results.orEmpty()
+        .filter { it.country.equals(country, ignoreCase = true) }
+        .flatMap { it.dates }
+    for (types in listOf(setOf(3), setOf(2), setOf(4, 5, 6))) {
+        val earliest = dates.asSequence()
+            .filter { it.type in types }
+            .mapNotNull { it.date?.substringBefore('T') }
+            .filter { date ->
+                if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(date)) false
+                else try {
+                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        .apply { isLenient = false }.parse(date) != null
+                } catch (_: java.text.ParseException) { false }
+            }
+            .minOrNull()
+        if (earliest != null) return earliest
+    }
+    return null
+}
 
 @JsonClass(generateAdapter = true)
 data class TmdbKeywordSearchResponse(
