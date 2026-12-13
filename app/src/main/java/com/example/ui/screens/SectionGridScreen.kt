@@ -179,7 +179,7 @@ fun SectionGridScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(itemsList, key = { _, item -> "${if (item.status == "Movie" || item.mediaType == "movie") "movie" else "tv"}:${item.tmdbId ?: item.id}" }) { index, item ->
-                        GridDiscoveryCard(item = item) {
+                        GridDiscoveryCard(item = item, showRegionalMovieDate = sectionId == "coming_soon") {
                             selectedItem = item
                         }
                     }
@@ -216,7 +216,7 @@ fun SectionGridScreen(
             detailState = null
             viewModel.fetchDiscoveryDetail(
                 tmdbId = item.tmdbId ?: 0,
-                isMovie = item.status == "Movie"
+                isMovie = item.isMovie()
             ) { detail ->
                 detailState = detail
                 isDetailLoading = false
@@ -301,7 +301,7 @@ fun SectionGridScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             
-                            val isMovie = item.status == "Movie"
+                            val isMovie = item.isMovie()
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -426,7 +426,7 @@ fun SectionGridScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    if (item.canTrack(detailState?.dateOrSeason ?: item.releaseDate)) Button(
+                    if (!item.isMovie() || (detailState != null && item.canTrack(detailState?.dateOrSeason))) Button(
                         onClick = {
                             viewModel.trackDiscoveredShow(item, context)
                             selectedItem = null
@@ -460,6 +460,7 @@ fun SectionGridScreen(
 @Composable
 fun GridDiscoveryCard(
     item: Show,
+    showRegionalMovieDate: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -551,7 +552,7 @@ fun GridDiscoveryCard(
                 textAlign = TextAlign.Center
             )
 
-            if (!item.releaseDate.isNullOrBlank()) {
+            if ((!item.isMovie() || showRegionalMovieDate) && !item.releaseDate.isNullOrBlank()) {
                 Text(
                     text = item.releaseDate,
                     style = MaterialTheme.typography.labelSmall.copy(
