@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -502,13 +503,13 @@ fun SettingsScreen(
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(72.dp)) {
                                 Icon(painter = painterResource(id = R.drawable.ic_launcher_foreground), contentDescription = null, tint = Color.Black, modifier = Modifier.fillMaxSize().padding(8.dp))
                             }
-                            Text(
-                                "BingeMode",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            BoxWithConstraints {
+                                val name = "BingeMode"
+                                val style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                                val width = rememberTextMeasurer().measure(name, style, softWrap = false).size.width
+                                val scale = (constraints.maxWidth.toFloat() / width).coerceAtMost(1f)
+                                Text(name, style = style, fontSize = style.fontSize * scale, maxLines = 1)
+                            }
                             Text(
                                 "Track your shows and episodes",
                                 style = MaterialTheme.typography.bodyMedium,
