@@ -895,7 +895,8 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
             }
 
             // Movies have no TV seasons; never fetch TV metadata for a movie ID.
-            if (initialShow.mediaType == "movie" || initialShow.status == "Movie") {
+            if (initialShow.isMovie()) {
+                com.jbuilds.bingemode.MovieReleaseWorker.refresh(repository.context, repository, showId)
                 return@launch
             }
 
@@ -1300,6 +1301,15 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+    }
+
+    private var movieRefreshJob: kotlinx.coroutines.Job? = null
+
+    fun refreshMovieReleases() {
+        if (movieRefreshJob?.isActive == true) return
+        movieRefreshJob = viewModelScope.launch {
+            com.jbuilds.bingemode.MovieReleaseWorker.refresh(repository.context, repository)
         }
     }
 
