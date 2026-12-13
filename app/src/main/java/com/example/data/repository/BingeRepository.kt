@@ -2,6 +2,7 @@ package com.jbuilds.bingemode.data.repository
 
 import android.content.Context
 import com.jbuilds.bingemode.data.api.TmdbService
+import com.jbuilds.bingemode.data.api.regionalReleaseDate
 import com.jbuilds.bingemode.data.api.ArtworkGallery
 import com.jbuilds.bingemode.data.api.TmdbImageItem
 import com.jbuilds.bingemode.data.database.BingeModeDatabase
@@ -17,6 +18,8 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+
+const val MOVIE_RELEASE_REGION = "US"
 
 class TmdbApiException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
@@ -262,7 +265,7 @@ class BingeRepository(context: Context) {
                 rating = details.voteAverage ?: 0.0,
                 seasonData = emptyList(),
                 updated = System.currentTimeMillis(),
-                    releaseDate = details.releaseDate
+                    releaseDate = details.regionalReleaseDate(MOVIE_RELEASE_REGION)
             )
         } catch (e: Exception) {
             throw TmdbApiException("TMDB request failed", e)
@@ -274,7 +277,7 @@ class BingeRepository(context: Context) {
         val apiKey = getSetting("tmdb_key") ?: return emptyList()
         if (apiKey.isBlank()) return emptyList()
         return try {
-            val response = tmdbService.getUpcomingMovies(apiKey, page, "US")
+            val response = tmdbService.getUpcomingMovies(apiKey, page, MOVIE_RELEASE_REGION)
             response.results.map { item ->
                 val posterUrl = item.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" }
                 Show(
@@ -469,7 +472,7 @@ class BingeRepository(context: Context) {
                     title = details.title,
                     overview = details.overview ?: "No synopsis available.",
                     rating = details.voteAverage ?: 0.0,
-                    dateOrSeason = details.releaseDate ?: "N/A",
+                    dateOrSeason = details.regionalReleaseDate(MOVIE_RELEASE_REGION) ?: "Unknown US release date",
                     genres = details.genres?.map { it.name } ?: listOf("Movie"),
                     runtimeOrEpisodes = com.jbuilds.bingemode.utils.RuntimeFormatter.format(details.runtime) ?: "N/A",
                     poster = posterUrl,
