@@ -145,7 +145,7 @@ class BingeRepository(context: Context) {
                     mediaType = if (item.mediaType == "movie") "movie" else "tv",
                     status = statusType,
                     releaseDate = if (item.mediaType == "movie") item.releaseDate else item.firstAirDate,
-                    rating = 0.0,
+                    rating = item.voteAverage ?: 0.0,
                     seasonData = emptyList(),
                     updated = System.currentTimeMillis()
                 )
