@@ -57,6 +57,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::viewModel.isInitialized) viewModel.refreshMovieReleases()
+    }
+
     override fun onDestroy() {
         cancelReceiver?.let { unregisterReceiver(it) }
         super.onDestroy()
