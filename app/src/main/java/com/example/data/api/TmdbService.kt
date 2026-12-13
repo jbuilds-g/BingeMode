@@ -51,7 +51,8 @@ interface TmdbService {
     @GET("movie/{movie_id}")
     suspend fun getMovieDetails(
         @Path("movie_id") movieId: Int,
-        @Query("api_key") apiKey: String
+        @Query("api_key") apiKey: String,
+        @Query("append_to_response") appendToResponse: String = "release_dates"
     ): TmdbMovieDetails
 
     @GET("movie/upcoming")
