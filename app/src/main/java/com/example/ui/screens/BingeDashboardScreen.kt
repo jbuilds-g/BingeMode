@@ -49,6 +49,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +73,10 @@ import com.jbuilds.bingemode.ui.components.MediaImage
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 import com.jbuilds.bingemode.ui.viewmodel.DiscoveryState
+import com.jbuilds.bingemode.ui.viewmodel.SearchFilter
+import com.jbuilds.bingemode.ui.viewmodel.matchesTrackedTitle
+import com.jbuilds.bingemode.ui.viewmodel.matchingTitles
+import com.jbuilds.bingemode.ui.viewmodel.searchMatches
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -86,7 +91,9 @@ fun BingeDashboardScreen(
 ) {
     val shows by viewModel.trackedShows.collectAsState()
     var showDeleteConfirmDialogForId by remember { mutableStateOf<Int?>(null) }
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeTab by rememberSaveable { mutableIntStateOf(0) }
+    var libraryQuery by rememberSaveable { mutableStateOf("") }
+    var libraryFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var isFabExpanded by remember { mutableStateOf(false) }
     var selectedDiscoveryItem by remember { mutableStateOf<Show?>(null) }
     val hideNavLabels by viewModel.hideNavLabels.collectAsState()
@@ -280,77 +287,85 @@ fun BingeDashboardScreen(
         ) { tab ->
             if (tab == 1) {
                 // TRACKED LIBRARY VIEW
-                if (shows.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TitleSearchField(
+                        query = libraryQuery,
+                        onQueryChange = { libraryQuery = it },
+                        placeholder = "Search your library"
+                    )
+                    if (shows.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(100.dp)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Movie,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                Box(
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Movie,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = "Library Empty",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "Tap the '+' button in the bottom corner to track your first series.",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.widthIn(max = 280.dp),
+                                    lineHeight = 20.sp
                                 )
                             }
-                            Text(
-                                text = "Library Empty",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "Tap the '+' button in the bottom corner to track your first series.",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.widthIn(max = 280.dp),
-                                lineHeight = 20.sp
-                            )
                         }
-                    }
-                } else {
-                    var libraryFilterIndex by remember { mutableIntStateOf(0) }
-                    val filterOptions = listOf("All", "TV", "Movies", "Done")
-                    val libraryFilter = when (libraryFilterIndex) {
-                        1 -> "tv"
-                        2 -> "movie"
-                        3 -> "completed"
-                        else -> "all"
-                    }
-                    var isStatsExpanded by remember { mutableStateOf(false) }
-
-                    val tvShowsTracked = shows.filter { !it.isMovie() }
-                    val moviesTracked = shows.filter { it.isMovie() }
-                    val completedTracked = shows.filter { show ->
-                        if (show.isMovie()) {
-                            false
-                        } else {
-                            val currentSeasonObj = show.seasonData.find { s -> s.number == show.season }
-                            val totalEpisodes = currentSeasonObj?.episodes ?: 0
-                            totalEpisodes > 0 && show.episode >= totalEpisodes
+                    } else {
+                        val filterOptions = listOf("All", "TV", "Movies", "Done")
+                        val libraryFilter = when (libraryFilterIndex) {
+                            1 -> "tv"
+                            2 -> "movie"
+                            3 -> "completed"
+                            else -> "all"
                         }
-                    }
+                        var isStatsExpanded by remember { mutableStateOf(false) }
 
-                    val totalEpisodesWatched = tvShowsTracked.sumOf { it.episode }
-                    val totalTrackedTitles = shows.size
-                    val completionPercent = if (tvShowsTracked.isNotEmpty()) {
-                        (completedTracked.size.toFloat() / tvShowsTracked.size.toFloat()).coerceIn(0f, 1f)
-                    } else 0f
+                        val allSeries = shows.filterNot { it.isMovie() }
+                        val completedTracked = shows.filter { show ->
+                            if (show.isMovie()) {
+                                false
+                            } else {
+                                val currentSeasonObj = show.seasonData.find { s -> s.number == show.season }
+                                val totalEpisodes = currentSeasonObj?.episodes ?: 0
+                                totalEpisodes > 0 && show.episode >= totalEpisodes
+                            }
+                        }
 
-                    Column(modifier = Modifier.fillMaxSize()) {
+                        val totalEpisodesWatched = allSeries.sumOf { it.episode }
+                        val totalTrackedTitles = shows.size
+                        val completionPercent = if (allSeries.isNotEmpty()) {
+                            (completedTracked.size.toFloat() / allSeries.size.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+
+                        val matches = remember(shows, libraryQuery) { shows.matchingTitles(libraryQuery) }
+                        val tvShowsTracked = matches.filterNot { it.isMovie() }
+                        val moviesTracked = matches.filter { it.isMovie() }
+                        val completedMatches = completedTracked.matchingTitles(libraryQuery)
+
                         // Collapsible Expressive Analytics Card (collapsible by default)
                         Card(
                             colors = CardDefaults.cardColors(
@@ -519,8 +534,8 @@ fun BingeDashboardScreen(
                                     val count = when (index) {
                                         1 -> tvShowsTracked.size
                                         2 -> moviesTracked.size
-                                        3 -> completedTracked.size
-                                        else -> shows.size
+                                        3 -> completedMatches.size
+                                        else -> matches.size
                                     }
                                     Text(
                                         text = "$label ($count)",
@@ -531,7 +546,7 @@ fun BingeDashboardScreen(
                             }
                         }
 
-                        if (libraryFilter == "all") {
+                        if (libraryFilter == "all" && libraryQuery.isBlank()) {
                             androidx.compose.foundation.lazy.LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(bottom = 80.dp),
@@ -667,90 +682,24 @@ fun BingeDashboardScreen(
                                     }
                                 }
                             }
-                        } else if (libraryFilter == "tv") {
-                            if (tvShowsTracked.isEmpty()) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("No tracked TV Shows.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            } else {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 156.dp),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
-                                    contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(tvShowsTracked, key = { it.id }) { show ->
-                                        ShowGridCard(
-                                            show = show,
-                                            onClick = { onNavigateToChecklist(show.id) },
-                                            onLongClick = { showDeleteConfirmDialogForId = show.id },
-                                            onQuickDelete = { showDeleteConfirmDialogForId = show.id }
-                                        )
-                                    }
-                                }
+                        } else {
+                            val visibleTitles = when (libraryFilter) {
+                                "tv" -> tvShowsTracked
+                                "movie" -> moviesTracked
+                                "completed" -> completedMatches
+                                else -> matches
                             }
-                        } else if (libraryFilter == "movie") {
-                            if (moviesTracked.isEmpty()) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("No tracked Movies.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            } else {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 156.dp),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
-                                    contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(moviesTracked, key = { it.id }) { show ->
-                                        ShowGridCard(
-                                            show = show,
-                                            onClick = { onNavigateToChecklist(show.id) },
-                                            onLongClick = { showDeleteConfirmDialogForId = show.id },
-                                            onQuickDelete = { showDeleteConfirmDialogForId = show.id }
-                                        )
-                                    }
-                                }
-                            }
-                        } else if (libraryFilter == "completed") {
-                            if (completedTracked.isEmpty()) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("No completed shows/movies.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            } else {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 156.dp),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
-                                    contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(completedTracked, key = { it.id }) { show ->
-                                        ShowGridCard(
-                                            show = show,
-                                            onClick = { onNavigateToChecklist(show.id) },
-                                            onLongClick = { showDeleteConfirmDialogForId = show.id },
-                                            onQuickDelete = { showDeleteConfirmDialogForId = show.id }
-                                        )
-                                    }
-                                }
-                            }
+                            LibraryGrid(
+                                titles = visibleTitles,
+                                emptyMessage = when {
+                                    libraryQuery.isNotBlank() -> "No matching titles in this section."
+                                    libraryFilter == "tv" -> "No tracked TV shows."
+                                    libraryFilter == "movie" -> "No tracked movies."
+                                    else -> "No completed shows."
+                                },
+                                onOpen = onNavigateToChecklist,
+                                onDelete = { showDeleteConfirmDialogForId = it }
+                            )
                         }
                     }
                 }
@@ -777,7 +726,12 @@ fun BingeDashboardScreen(
                 val popularTvShows by viewModel.popularTvShows.collectAsState()
                 val apiKey by viewModel.tmdbApiKey.collectAsState()
                 val searchQuery by viewModel.searchQuery.collectAsState()
-                val searchResults by viewModel.searchResults.collectAsState()
+                val catalogResults by viewModel.searchResults.collectAsState()
+                val searchFilter by viewModel.searchFilter.collectAsState()
+                val searchResults = remember(searchFilter, searchQuery, catalogResults, shows) {
+                    searchMatches(searchFilter, searchQuery, catalogResults, shows)
+                }
+                val searchingLibrary = searchFilter == SearchFilter.LIBRARY
                 val isSearching by viewModel.isSearching.collectAsState()
  
                 val discoveryScrollState = rememberScrollState()
@@ -857,47 +811,27 @@ fun BingeDashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(discoveryScrollState)
+                        .then(if (searchingLibrary) Modifier else Modifier.verticalScroll(discoveryScrollState))
                         .padding(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    // Inline Discovery search: keep the query and results on this page.
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = viewModel::onSearchQueryChanged,
-                        placeholder = { Text("Search movies, series, or genres...") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Clear search"
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = CircleShape,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                    TitleSearchField(
+                        query = searchQuery,
+                        onQueryChange = viewModel::onSearchQueryChanged,
+                        placeholder = if (searchingLibrary) "Search your library" else "Search movies or series",
+                        selectedFilter = searchFilter,
+                        onFilterClick = viewModel::toggleSearchFilter
                     )
 
                     if (searchQuery.isNotBlank()) {
-                        if (isSearching) {
+                        if (searchingLibrary) {
+                            LibraryGrid(
+                                titles = searchResults,
+                                emptyMessage = "No matching titles in your library.",
+                                onOpen = onNavigateToChecklist,
+                                onDelete = { showDeleteConfirmDialogForId = it }
+                            )
+                        } else if (isSearching) {
                             GridSkeleton(Modifier.padding(horizontal = 16.dp))
                         } else if (searchResults.isEmpty()) {
                             Box(
@@ -960,10 +894,7 @@ fun BingeDashboardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     resultRow.forEach { resultShow ->
-                                        val isTracked = shows.any {
-                                            (it.tmdbId != null && it.tmdbId == resultShow.tmdbId) ||
-                                                it.title.equals(resultShow.title, ignoreCase = true)
-                                        }
+                                        val isTracked = shows.any { it.matchesTrackedTitle(resultShow) }
                                         Box(modifier = Modifier.weight(1f)) {
                                             DiscoveryCardWithTrack(
                                                 item = resultShow,
@@ -1594,10 +1525,7 @@ fun BingeDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(searchResults, key = { it.tmdbId ?: it.id }) { resultShow ->
-                                val isTracked = shows.any {
-                                    (it.tmdbId != null && it.tmdbId == resultShow.tmdbId) ||
-                                    it.title.equals(resultShow.title, ignoreCase = true)
-                                }
+                                val isTracked = shows.any { it.matchesTrackedTitle(resultShow) }
                                 DiscoveryCardWithTrack(
                                     item = resultShow,
                                     isTracked = isTracked,
@@ -1629,10 +1557,7 @@ fun BingeDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(idleSuggestions, key = { it.tmdbId ?: it.id }) { suggestionShow ->
-                                val isTracked = shows.any {
-                                    (it.tmdbId != null && it.tmdbId == suggestionShow.tmdbId) ||
-                                    it.title.equals(suggestionShow.title, ignoreCase = true)
-                                }
+                                val isTracked = shows.any { it.matchesTrackedTitle(suggestionShow) }
                                 DiscoveryCardWithTrack(
                                     item = suggestionShow,
                                     isTracked = isTracked,
@@ -2088,6 +2013,37 @@ fun DiscoveryCard(
     }
 }
 
+
+@Composable
+private fun LibraryGrid(
+    titles: List<Show>,
+    emptyMessage: String,
+    onOpen: (Int) -> Unit,
+    onDelete: (Int) -> Unit
+) {
+    if (titles.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 156.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(titles, key = { it.id }) { show ->
+            ShowGridCard(
+                show = show,
+                onClick = { onOpen(show.id) },
+                onLongClick = { onDelete(show.id) },
+                onQuickDelete = { onDelete(show.id) }
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -2819,10 +2775,7 @@ fun SearchBottomSheetDialog(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(searchResults, key = { it.tmdbId ?: it.id }) { resultShow ->
-                        val isTracked = trackedShows.any {
-                            (it.tmdbId != null && it.tmdbId == resultShow.tmdbId) ||
-                            it.title.equals(resultShow.title, ignoreCase = true)
-                        }
+                        val isTracked = trackedShows.any { it.matchesTrackedTitle(resultShow) }
                         DiscoveryCardWithTrack(
                             item = resultShow,
                             isTracked = isTracked,
@@ -2852,10 +2805,7 @@ fun SearchBottomSheetDialog(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(idleSuggestions, key = { it.tmdbId ?: it.id }) { suggestionShow ->
-                        val isTracked = trackedShows.any {
-                            (it.tmdbId != null && it.tmdbId == suggestionShow.tmdbId) ||
-                            it.title.equals(suggestionShow.title, ignoreCase = true)
-                        }
+                        val isTracked = trackedShows.any { it.matchesTrackedTitle(suggestionShow) }
                         DiscoveryCardWithTrack(
                             item = suggestionShow,
                             isTracked = isTracked,

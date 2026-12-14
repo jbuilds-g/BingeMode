@@ -55,6 +55,9 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
     private val _sequentialAutoFill = MutableStateFlow(false)
     val sequentialAutoFill: StateFlow<Boolean> = _sequentialAutoFill.asStateFlow()
 
+    private val _searchFilter = MutableStateFlow<SearchFilter?>(null)
+    val searchFilter = _searchFilter.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -496,11 +499,22 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         }
     }
 
+    fun toggleSearchFilter(filter: SearchFilter) {
+        val previous = _searchFilter.value
+        _searchFilter.value = filter.takeUnless { it == previous }
+        // TV and Movie reuse the current catalog response. Library searches only local titles.
+        if (previous == SearchFilter.LIBRARY || filter == SearchFilter.LIBRARY) {
+            onSearchQueryChanged(_searchQuery.value)
+        }
+    }
+
     fun onSearchQueryChanged(query: String) {
+        if (query.isBlank()) _searchFilter.value = null
         searchJob?.cancel()
         _searchQuery.value = query
         _searchResults.value = emptyList()
-        _isSearching.value = query.isNotBlank() && _tmdbApiKey.value.isNotBlank()
+        _isSearching.value = query.isNotBlank() && _tmdbApiKey.value.isNotBlank() &&
+            _searchFilter.value != SearchFilter.LIBRARY
         if (!_isSearching.value) return
 
         searchJob = viewModelScope.launch {
