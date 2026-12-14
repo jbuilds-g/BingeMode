@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -538,59 +539,81 @@ fun BingeDashboardScreen(
                             }
                         }
 
-                        ButtonGroup(
-                            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                            modifier = Modifier.fillMaxWidth().selectableGroup()
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                         ) {
-                            filterOptions.forEachIndexed { index, label ->
-                                val count = when (index) {
-                                    1 -> tvShowsTracked.size
-                                    2 -> moviesTracked.size
-                                    3 -> completedMatches.size
-                                    else -> matches.size
+                            val filterCounts = listOf(matches.size, tvShowsTracked.size, moviesTracked.size, completedMatches.size)
+                            val countedLabels = filterOptions.mapIndexed { index, label -> "$label (${filterCounts[index]})" }
+                            val filterLabelStyle = MaterialTheme.typography.labelMedium
+                            val textMeasurer = rememberTextMeasurer()
+                            val density = LocalDensity.current
+                            val cellWidth = (maxWidth - ButtonGroupDefaults.HorizontalArrangement.spacing * filterOptions.lastIndex) / filterOptions.size
+                            val showCounts = with(density) {
+                                countedLabels.all {
+                                    textMeasurer.measure(it, filterLabelStyle, maxLines = 1, softWrap = false).size.width <=
+                                        (cellWidth * (1f - ButtonGroupDefaults.ExpandedRatio) - 16.dp).roundToPx()
                                 }
-                                val checked = libraryFilterIndex == index
-                                customItem(
-                                    buttonGroupContent = {
-                                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                        val shapes = when (index) {
-                                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                            filterOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                        }
-                                        ToggleButton(
-                                            checked = checked,
-                                            onCheckedChange = { libraryFilterIndex = index },
-                                            shapes = shapes,
-                                            colors = ToggleButtonDefaults.colors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                            ),
-                                            interactionSource = interaction,
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            modifier = Modifier.weight(1f).animateWidth(interaction)
-                                                .semantics {
+                            }
+                            val buttonPadding = if (showCounts) 8.dp else 4.dp
+                            val buttonLabels = if (showCounts) countedLabels else filterOptions
+                            val equalWidths = with(density) {
+                                buttonLabels.all {
+                                    textMeasurer.measure(it, filterLabelStyle, maxLines = 1, softWrap = false).size.width <=
+                                        (cellWidth - buttonPadding * 2).roundToPx()
+                                }
+                            }
+                            ButtonGroup(
+                                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                                modifier = Modifier.fillMaxWidth().selectableGroup()
+                            ) {
+                                filterOptions.indices.forEach { index ->
+                                    val countedLabel = countedLabels[index]
+                                    val buttonLabel = buttonLabels[index]
+                                    val checked = libraryFilterIndex == index
+                                    customItem(
+                                        buttonGroupContent = {
+                                            val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                            val shapes = when (index) {
+                                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                                filterOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            }
+                                            ToggleButton(
+                                                checked = checked,
+                                                onCheckedChange = { libraryFilterIndex = index },
+                                                shapes = shapes,
+                                                colors = ToggleButtonDefaults.colors(
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ),
+                                                interactionSource = interaction,
+                                                contentPadding = PaddingValues(horizontal = buttonPadding),
+                                                modifier = Modifier
+                                                    .then(if (equalWidths) Modifier.weight(1f) else Modifier)
+                                                    .then(if (showCounts) Modifier.animateWidth(interaction) else Modifier)
+                                                    .semantics {
+                                                        role = Role.RadioButton
+                                                        selected = checked
+                                                        if (!showCounts) contentDescription = countedLabel
+                                                    }
+                                            ) {
+                                                Text(buttonLabel, style = filterLabelStyle, maxLines = 1)
+                                            }
+                                        },
+                                        menuContent = { menu ->
+                                            DropdownMenuItem(
+                                                text = { Text(countedLabel) },
+                                                onClick = {
+                                                    libraryFilterIndex = index
+                                                    menu.dismiss()
+                                                },
+                                                modifier = Modifier.semantics {
                                                     role = Role.RadioButton
                                                     selected = checked
                                                 }
-                                        ) {
-                                            Text("$label ($count)", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                            )
                                         }
-                                    },
-                                    menuContent = { menu ->
-                                        DropdownMenuItem(
-                                            text = { Text("$label ($count)") },
-                                            onClick = {
-                                                libraryFilterIndex = index
-                                                menu.dismiss()
-                                            },
-                                            modifier = Modifier.semantics {
-                                                role = Role.RadioButton
-                                                selected = checked
-                                            }
-                                        )
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
 
