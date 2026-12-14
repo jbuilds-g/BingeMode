@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbuilds.bingemode.BuildConfig
+import com.jbuilds.bingemode.ui.components.SwitchWithStateIcon
 import com.jbuilds.bingemode.ui.theme.elementBorder
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 
@@ -310,6 +311,6 @@ internal fun SettingsSwitch(
             .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
         leadingContent = icon?.let { { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } },
         supportingContent = { Text(description) },
-        trailingContent = { Switch(checked, onCheckedChange = null) }
+        trailingContent = { SwitchWithStateIcon(checked, onCheckedChange = null) }
     ) { Text(title, style = MaterialTheme.typography.titleMedium) }
 }

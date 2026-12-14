@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
 import androidx.compose.ui.layout.ContentScale
 import com.jbuilds.bingemode.ui.components.MediaImage
+import com.jbuilds.bingemode.ui.components.SwitchWithStateIcon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -1165,7 +1166,7 @@ fun AutoCheckConfigCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Switch(
+                    SwitchWithStateIcon(
                         checked = enabled,
                         onCheckedChange = { isChecked ->
                             enabled = isChecked
