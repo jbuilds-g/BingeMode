@@ -1,6 +1,7 @@
 package com.jbuilds.bingemode.ui.screens
 
 import com.jbuilds.bingemode.ui.theme.elementBorder
+import com.jbuilds.bingemode.ui.theme.screenBackground
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -111,15 +113,7 @@ fun BingeDashboardScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceContainer,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    )
-                )
-            )
+            .screenBackground()
     ) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -181,7 +175,7 @@ fun BingeDashboardScreen(
                     }
                     HorizontalFloatingToolbar(
                         expanded = true,
-                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
                             toolbarContainerColor = colors.surfaceContainer,
                             fabContainerColor = colors.primaryContainer,
@@ -208,8 +202,8 @@ fun BingeDashboardScreen(
                             if (activeTab == tab && showLabel) {
                                 FilledTonalButton(
                                     onClick = { selectTab(tab) },
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                    modifier = Modifier.elementBorder(CircleShape).semantics { selected = true }
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.semantics { selected = true }
                                 ) {
                                     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -223,7 +217,6 @@ fun BingeDashboardScreen(
                                 FilledTonalIconToggleButton(
                                     checked = activeTab == tab,
                                     onCheckedChange = { selectTab(tab) },
-                                    modifier = Modifier.elementBorder(CircleShape),
                                     colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
                                         containerColor = Color.Transparent
                                     )
@@ -491,13 +484,15 @@ fun BingeDashboardScreen(
                                                 Text("Series Completion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text("${(completionPercent * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                             }
-                                            LinearWavyProgressIndicator(
+                                            LinearProgressIndicator(
                                                 progress = { completionPercent },
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(12.dp),
+                                                    .height(8.dp),
                                                 color = MaterialTheme.colorScheme.primary,
-                                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                                strokeCap = StrokeCap.Round,
+                                                drawStopIndicator = {}
                                             )
                                         }
                                     }
@@ -530,6 +525,9 @@ fun BingeDashboardScreen(
                                             checked = checked,
                                             onCheckedChange = { libraryFilterIndex = index },
                                             shapes = shapes,
+                                            colors = ToggleButtonDefaults.toggleButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                            ),
                                             interactionSource = interaction,
                                             contentPadding = PaddingValues(horizontal = 8.dp),
                                             modifier = Modifier.weight(1f).animateWidth(interaction)
@@ -1029,18 +1027,20 @@ fun BingeDashboardScreen(
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
-                                                Text(
-                                                    text = if (featured.rating > 0.0) String.format(java.util.Locale.US, "%.1f", featured.rating) else "N/A",
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color.White
+                                            if (featured.rating > 0.0) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                                                    Text(
+                                                        text = String.format(java.util.Locale.US, "%.1f", featured.rating),
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color.White
+                                                        )
                                                     )
-                                                )
+                                                }
                                             }
                                         }
                                     }
@@ -1977,31 +1977,33 @@ fun DiscoveryCard(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .padding(6.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .align(Alignment.TopStart),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                if (item.rating > 0.0) {
+                    Box(
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .align(Alignment.TopStart),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            modifier = Modifier.size(10.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (item.rating > 0.0) String.format(java.util.Locale.US, "%.1f", item.rating) else "N/A",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                modifier = Modifier.size(10.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1f", item.rating),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -2457,31 +2459,33 @@ fun DiscoveryCardWithTrack(
                 }
 
                 // Top start: Rating badge
-                Box(
-                    modifier = Modifier
-                        .padding(6.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(Color.Black.copy(alpha = 0.75f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .align(Alignment.TopStart),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                if (item.rating > 0.0) {
+                    Box(
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(Color.Black.copy(alpha = 0.75f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .align(Alignment.TopStart),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            modifier = Modifier.size(11.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (item.rating > 0.0) String.format(java.util.Locale.US, "%.1f", item.rating) else "N/A",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                modifier = Modifier.size(11.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = String.format(java.util.Locale.US, "%.1f", item.rating),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
 

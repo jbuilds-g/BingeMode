@@ -1,6 +1,7 @@
 package com.jbuilds.bingemode.ui.screens
 
 import com.jbuilds.bingemode.ui.theme.elementBorder
+import com.jbuilds.bingemode.ui.theme.screenBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,15 +57,7 @@ fun EditShowScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    )
-                )
-            )
+            .screenBackground(middleColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
     ) {
         Scaffold(
             containerColor = Color.Transparent,

@@ -1,6 +1,7 @@
 package com.jbuilds.bingemode.ui.screens
 
 import com.jbuilds.bingemode.ui.theme.elementBorder
+import com.jbuilds.bingemode.ui.theme.screenBackground
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,15 +64,7 @@ fun ShowChecklistScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceContainer,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    )
-                )
-            )
+            .screenBackground()
     ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -274,13 +268,15 @@ fun ShowChecklistScreen(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     val progress = if (totalEps > 0) watchedCount.toFloat() / totalEps else 0f
-                                    LinearWavyProgressIndicator(
+                                    LinearProgressIndicator(
                                         progress = { progress },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(12.dp),
+                                            .height(8.dp),
                                         color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                        strokeCap = StrokeCap.Round,
+                                        drawStopIndicator = {}
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(

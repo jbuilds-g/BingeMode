@@ -1,6 +1,7 @@
 package com.jbuilds.bingemode.ui.screens
 
 import com.jbuilds.bingemode.ui.theme.elementBorder
+import com.jbuilds.bingemode.ui.theme.screenBackground
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,15 +121,7 @@ fun SectionGridScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceContainer,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    )
-                )
-            )
+            .screenBackground()
     ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -481,27 +474,29 @@ fun GridDiscoveryCard(
                     }
                 }
                 
-                Box(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                        .align(Alignment.TopStart),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                if (item.rating > 0.0) {
+                    Box(
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .align(Alignment.TopStart),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(11.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            text = if (item.rating > 0.0) String.format("%.1f", item.rating) else "N/A",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(11.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = String.format("%.1f", item.rating),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }

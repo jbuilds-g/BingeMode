@@ -1,9 +1,11 @@
 package com.jbuilds.bingemode.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -39,6 +41,20 @@ fun Modifier.elementBorder(
     } else {
         this
     }
+}
+
+@Composable
+internal fun Modifier.screenBackground(
+    middleColor: Color = MaterialTheme.colorScheme.surfaceContainer
+): Modifier {
+    val colors = MaterialTheme.colorScheme
+    if (colors.background == Color.Black) return background(Color.Black)
+
+    return background(
+        brush = Brush.verticalGradient(
+            colors = listOf(colors.background, middleColor, colors.primary.copy(alpha = 0.1f))
+        )
+    )
 }
 
 // --- 1. ORIGINAL KRAFT CINEMA THEME ---

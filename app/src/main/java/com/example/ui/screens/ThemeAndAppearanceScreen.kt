@@ -706,8 +706,7 @@ private fun AppearanceToggle(
 ) {
     val shapes = ListItemDefaults.segmentedShapes(index, count = 3)
     SegmentedListItem(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
+        onClick = { onCheckedChange(!checked) },
         shapes = shapes,
         modifier = Modifier.fillMaxWidth().elementBorder(shapes.shape),
         supportingContent = { Text(description) },
