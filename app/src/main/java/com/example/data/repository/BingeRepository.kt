@@ -1,6 +1,7 @@
 package com.jbuilds.bingemode.data.repository
 
 import android.content.Context
+import com.jbuilds.bingemode.data.backup.BackupPayload
 import com.jbuilds.bingemode.data.api.TmdbService
 import com.jbuilds.bingemode.data.api.regionalReleaseDate
 import com.jbuilds.bingemode.data.api.ArtworkGallery
@@ -85,6 +86,10 @@ class BingeRepository(context: Context) {
         showDao.deleteShowById(id)
     }
 
+    suspend fun getBackupSnapshot(): BackupPayload = db.withTransaction {
+        BackupPayload(showDao.getAllShows(), settingDao.getAllSettings())
+    }
+
     /**
      * Replaces the tracked-show database contents with a backup.
      *
@@ -92,8 +97,6 @@ class BingeRepository(context: Context) {
      * This makes backups portable across installs/devices and prevents stale IDs from
      * colliding with records that already exist in the destination database.
      */
-    suspend fun getAllSettings(): List<Setting> = settingDao.getAllSettings()
-
     suspend fun restoreBackup(shows: List<Show>, settings: List<Setting>): Int {
         db.withTransaction {
             showDao.deleteAllShows()

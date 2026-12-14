@@ -2,6 +2,7 @@ package com.jbuilds.bingemode.ui.screens
 
 import com.jbuilds.bingemode.ui.theme.elementBorder
 import com.jbuilds.bingemode.ui.theme.screenBackground
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,10 +88,9 @@ import com.jbuilds.bingemode.ui.viewmodel.searchMatches
 fun BingeDashboardScreen(
     viewModel: BingeViewModel,
     onNavigateToAddShow: () -> Unit,
-    onNavigateToSettings: () -> Unit,
     onNavigateToChecklist: (showId: Int) -> Unit,
     onNavigateToSectionGrid: (sectionId: String) -> Unit,
-    onNavigateToThemeAppearance: () -> Unit,
+    onOpenSettingsPage: (SettingsPage) -> Unit,
     onNavigateToArtworkGallery: (Show) -> Unit
 ) {
     val shows by viewModel.trackedShows.collectAsState()
@@ -109,6 +109,8 @@ fun BingeDashboardScreen(
         requestDiscoverSearch = focusSearch
         activeTab = tab
     }
+
+    BackHandler(enabled = activeTab == 2) { selectTab(0) }
 
     BoxWithConstraints(Modifier.fillMaxSize().screenBackground()) {
         val useRail = maxWidth >= 840.dp && maxHeight >= 480.dp
@@ -1465,7 +1467,7 @@ fun BingeDashboardScreen(
                 SettingsScreen(
                     viewModel = viewModel,
                     onNavigateBack = { selectTab(0) },
-                    onNavigateToThemeAppearance = onNavigateToThemeAppearance
+                    onOpenPage = onOpenSettingsPage
                 )
             } else if (tab == 3) {
                 // DEDICATED MATERIAL 3 EXPRESSIVE SEARCH EXPERIENCE

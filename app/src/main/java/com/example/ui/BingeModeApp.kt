@@ -27,6 +27,10 @@ import com.jbuilds.bingemode.ui.screens.ArtworkGalleryScreen
 import com.jbuilds.bingemode.ui.screens.BingeDashboardScreen
 import com.jbuilds.bingemode.ui.screens.EditShowScreen
 import com.jbuilds.bingemode.ui.screens.SectionGridScreen
+import com.jbuilds.bingemode.ui.screens.SettingsPage
+import com.jbuilds.bingemode.ui.screens.BackupRestoreScreen
+import com.jbuilds.bingemode.ui.screens.TmdbSettingsScreen
+import com.jbuilds.bingemode.ui.screens.AboutSettingsScreen
 import com.jbuilds.bingemode.ui.screens.SettingsScreen
 import com.jbuilds.bingemode.ui.screens.ShowChecklistScreen
 import com.jbuilds.bingemode.ui.screens.ThemeAndAppearanceScreen
@@ -117,10 +121,9 @@ fun BingeModeApp(
                 BingeDashboardScreen(
                     viewModel = viewModel,
                     onNavigateToAddShow = { navController.navigate("add_show") },
-                    onNavigateToSettings = { navController.navigate("settings") },
                     onNavigateToChecklist = { id -> navController.navigate("checklist/$id") },
                     onNavigateToSectionGrid = { sectionId -> navController.navigate("section_grid/$sectionId") },
-                    onNavigateToThemeAppearance = { navController.navigate("theme_appearance") },
+                    onOpenSettingsPage = { navController.navigate(it.route) },
                     onNavigateToArtworkGallery = openArtwork
                 )
             }
@@ -134,14 +137,23 @@ fun BingeModeApp(
                 SettingsScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToThemeAppearance = { navController.navigate("theme_appearance") }
+                    onOpenPage = { navController.navigate(it.route) }
                 )
             }
-            composable("theme_appearance") {
+            composable(SettingsPage.Appearance.route) {
                 ThemeAndAppearanceScreen(
                     viewModel = viewModel,
                     onNavigateBack = { navController.popBackStack() }
                 )
+            }
+            composable(SettingsPage.Backup.route) {
+                BackupRestoreScreen(viewModel, onNavigateBack = { navController.popBackStack() })
+            }
+            composable(SettingsPage.Tmdb.route) {
+                TmdbSettingsScreen(viewModel, onNavigateBack = { navController.popBackStack() })
+            }
+            composable(SettingsPage.About.route) {
+                AboutSettingsScreen(onNavigateBack = { navController.popBackStack() })
             }
             composable("checklist/{showId}") { backStackEntry ->
                 val showId = backStackEntry.arguments?.getString("showId")?.toIntOrNull() ?: 0

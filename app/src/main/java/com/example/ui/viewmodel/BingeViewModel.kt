@@ -3,6 +3,8 @@ package com.jbuilds.bingemode.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.jbuilds.bingemode.data.backup.BackupParser
+import com.jbuilds.bingemode.data.backup.BackupPayload
 import com.jbuilds.bingemode.data.model.EpisodeInfo
 import com.jbuilds.bingemode.data.model.SeasonInfo
 import com.jbuilds.bingemode.data.model.Show
@@ -15,7 +17,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -870,47 +874,18 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         }
     }
 
-    // Import Backup JSON string.
-    // Legacy raw-array backups remain supported for backward compatibility.
-    fun importBackup(jsonString: String, onComplete: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val payload = com.jbuilds.bingemode.data.backup.BackupParser.parse(jsonString)
-                val restoredCount = repository.restoreBackup(payload.shows, payload.settings)
-
-                _activeChecklistShow.value = null
-                loadApiKey()
-                loadThemeMode()
-                loadAutoMarkBanner()
-                _toastMessage.value =
-                    "Backup restored: " + restoredCount + " show(s) and " +
-                        payload.settings.size + " setting(s)."
-                onComplete(true)
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _toastMessage.value = "Backup restore failed: " + (e.message ?: "unknown error")
-                onComplete(false)
-            }
-        }
+    suspend fun restoreBackup(payload: BackupPayload): Int {
+        val restoredCount = repository.restoreBackup(payload.shows, payload.settings)
+        _activeChecklistShow.value = null
+        loadThemeMode()
+        loadAutoMarkBanner()
+        return restoredCount
     }
 
-    // Export a versioned backup containing portable local app state.
-    // The TMDB API key is intentionally excluded by BackupParser.
-    fun exportBackup(onComplete: (String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val showsList = repository.getAllShowsList()
-                val settingsList = repository.getAllSettings()
-                    .filter { it.key != com.jbuilds.bingemode.data.backup.BackupParser.TMDB_KEY_SETTING }
-
-                onComplete(
-                    com.jbuilds.bingemode.data.backup.BackupParser.serialize(showsList, settingsList)
-                )
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _toastMessage.value = "Backup export failed: " + (e.message ?: "unknown error")
-                onComplete("{}")
-            }
+    suspend fun createBackupJson(): String {
+        val snapshot = repository.getBackupSnapshot()
+        return withContext(Dispatchers.Default) {
+            BackupParser.serialize(snapshot.shows, snapshot.settings)
         }
     }
 
