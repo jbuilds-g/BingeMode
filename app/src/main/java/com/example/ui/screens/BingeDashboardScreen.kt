@@ -215,9 +215,13 @@ fun BingeDashboardScreen(
                     val labelGap = 4.dp
                     val toolbarPadding = 4.dp
                     val fabWidth = 56.dp
-                    val fabGap = 8.dp
-                    val chromeWidth = iconTarget * (actions.size - 1) + buttonPadding * 2 +
-                        iconSize + labelGap + toolbarPadding * 2 + fabWidth + fabGap
+                    val fabGap = 12.dp
+                    val gapCount = actions.size - 1
+                    val fixedWidth = toolbarPadding * 2 + fabWidth + fabGap
+                    val actionGap = ((maxWidth - fixedWidth - iconTarget * actions.size) / gapCount)
+                        .coerceIn(0.dp, 8.dp)
+                    val chromeWidth = (iconTarget + actionGap) * gapCount +
+                        buttonPadding * 2 + iconSize + labelGap + fixedWidth
                     val labelWidth = rememberTextMeasurer().measure(tabLabel, labelStyle).size.width
                     val showLabel = !hideNavLabels && with(LocalDensity.current) {
                         labelWidth <= (maxWidth - chromeWidth).roundToPx()
@@ -241,6 +245,7 @@ fun BingeDashboardScreen(
                         ) {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(actionGap),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 actions.forEach { (tab, icon, label) ->
