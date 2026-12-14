@@ -525,7 +525,7 @@ fun BingeDashboardScreen(
                                             checked = checked,
                                             onCheckedChange = { libraryFilterIndex = index },
                                             shapes = shapes,
-                                            colors = ToggleButtonDefaults.toggleButtonColors(
+                                            colors = ToggleButtonDefaults.colors(
                                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                             ),
                                             interactionSource = interaction,
