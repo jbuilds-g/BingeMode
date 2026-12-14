@@ -1,12 +1,21 @@
 package com.jbuilds.bingemode.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -15,12 +24,16 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -72,8 +85,10 @@ fun SettingsScreen(
                 description = "Mark earlier episodes when you check a later one",
                 icon = Icons.Rounded.VideoLibrary,
                 checked = sequentialAutoFill,
+                count = 2,
                 onCheckedChange = viewModel::saveSequentialAutoFill
             )
+            SequentialAutoFillPreview(enabled = sequentialAutoFill)
         }
 
         SettingsGroup("Data") {
@@ -104,6 +119,77 @@ fun SettingsScreen(
                 count = 1,
                 onClick = { onOpenPage(SettingsPage.About) }
             )
+        }
+    }
+}
+
+@Composable
+private fun SequentialAutoFillPreview(enabled: Boolean) {
+    val shape = ListItemDefaults.segmentedShapes(index = 1, count = 2).shape
+    val transition = rememberInfiniteTransition(label = "Sequential auto-fill preview")
+    val progress = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 3000, easing = LinearEasing)),
+        label = "Episode selection"
+    )
+    val lastEpisodeChecked by remember { derivedStateOf { progress.value < 0.55f } }
+    val showTap by remember { derivedStateOf { progress.value < 0.12f || progress.value > 0.94f } }
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().elementBorder(shape).clearAndSetSemantics {
+            contentDescription = if (enabled) {
+                "Example: Selecting episode 3 also marks episodes 1 and 2."
+            } else {
+                "Example: Selecting episode 3 leaves episodes 1 and 2 unmarked."
+            }
+        }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            for (episode in 1..3) {
+                val checked = lastEpisodeChecked && (enabled || episode == 3)
+                Box(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .heightIn(min = 44.dp)
+                        .background(
+                            if (checked) colors.primary else colors.surfaceVariant,
+                            MaterialTheme.shapes.small
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (checked) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = colors.onPrimary
+                        )
+                    } else {
+                        Text(
+                            text = episode.toString(),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    if (episode == 3 && showTap) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .size(16.dp)
+                                .background(colors.surface.copy(alpha = 0.65f), CircleShape)
+                                .border(1.dp, colors.onSurface, CircleShape)
+                        )
+                    }
+                }
+            }
         }
     }
 }
