@@ -2,7 +2,8 @@ package com.jbuilds.bingemode.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,20 +14,20 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun DiscoverySetup(invalidKey: Boolean, onSave: (String) -> Unit) {
-    var input by remember { mutableStateOf("") }
+    val input = remember { TextFieldState() }
     var showAddress by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val uriHandler = LocalUriHandler.current
     fun save() {
-        if (input.isBlank()) return
+        val key = input.text.toString().trim()
+        if (key.isEmpty()) return
         focus.clearFocus()
-        onSave(input.trim())
+        onSave(key)
     }
 
     Column(
@@ -57,19 +58,17 @@ internal fun DiscoverySetup(invalidKey: Boolean, onSave: (String) -> Unit) {
         if (showAddress) {
             Text("Visit themoviedb.org/settings/api in a browser.", textAlign = TextAlign.Center)
         }
-        OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
+        OutlinedSecureTextField(
+            state = input,
             label = { Text("TMDB API key") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            textObfuscationMode = TextObfuscationMode.Hidden,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { save() }),
+            onKeyboardAction = { save() },
             modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
         )
         Button(
             onClick = { save() },
-            enabled = input.isNotBlank(),
+            enabled = input.text.isNotBlank(),
             modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
         ) {
             Text("Save and discover")

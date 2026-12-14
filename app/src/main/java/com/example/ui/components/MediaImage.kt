@@ -118,7 +118,7 @@ fun MediaImage(
                         var scale by remember(imageUrl) { mutableFloatStateOf(1f) }
                         var offsetX by remember(imageUrl) { mutableFloatStateOf(0f) }
                         var offsetY by remember(imageUrl) { mutableFloatStateOf(0f) }
-                        val transformState = rememberTransformableState { zoom, pan, _ ->
+                        val transformState = rememberTransformableState { _, zoom, pan, _ ->
                             scale = (scale * zoom).coerceIn(1f, 5f)
                             offsetX += pan.x
                             offsetY += pan.y

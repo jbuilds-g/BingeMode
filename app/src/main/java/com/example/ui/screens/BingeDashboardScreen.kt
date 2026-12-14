@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
@@ -37,15 +36,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.runtime.*
@@ -56,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -70,7 +69,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.jbuilds.bingemode.ui.components.MediaImage
@@ -82,7 +80,7 @@ import com.jbuilds.bingemode.ui.viewmodel.matchesTrackedTitle
 import com.jbuilds.bingemode.ui.viewmodel.matchingTitles
 import com.jbuilds.bingemode.ui.viewmodel.searchMatches
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BingeDashboardScreen(
     viewModel: BingeViewModel,
@@ -103,6 +101,7 @@ fun BingeDashboardScreen(
     var selectedDiscoveryItem by remember { mutableStateOf<Show?>(null) }
     val hideNavLabels by viewModel.hideNavLabels.collectAsState()
     val context = LocalContext.current
+    val motion = MaterialTheme.motionScheme
 
     fun selectTab(tab: Int, focusSearch: Boolean = false) {
         requestDiscoverSearch = focusSearch
@@ -116,7 +115,7 @@ fun BingeDashboardScreen(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        MaterialTheme.colorScheme.surfaceContainer,
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                     )
                 )
@@ -163,105 +162,76 @@ fun BingeDashboardScreen(
             },
         bottomBar = {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp, start = 12.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center
             ) {
-                // Material You Dynamic Colors: Adapts seamlessly to the active theme palette
-                val navContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                val activePillColor = MaterialTheme.colorScheme.secondaryContainer
-                val activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                val inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-                // Navigation pill expands to use the available width.
-                Surface(
-                    shape = CircleShape,
-                    color = navContainerColor,
-                    shadowElevation = 8.dp,
-                    tonalElevation = 4.dp,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                BoxWithConstraints {
+                    val colors = MaterialTheme.colorScheme
+                    val labelStyle = MaterialTheme.typography.labelLarge
+                    val tabLabel = when (activeTab) {
+                        0 -> "Discover"
+                        1 -> "Library"
+                        else -> "Settings"
+                    }
+                    val labelWidth = rememberTextMeasurer().measure(tabLabel, labelStyle).size.width
+                    val labelSpace = maxWidth - 296.dp
+                    val showLabel = !hideNavLabels && with(LocalDensity.current) {
+                        labelWidth <= labelSpace.roundToPx()
+                    }
+                    HorizontalFloatingToolbar(
+                        expanded = true,
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                            toolbarContainerColor = colors.surfaceContainer,
+                            fabContainerColor = colors.primaryContainer,
+                            fabContentColor = colors.onPrimaryContainer
+                        ),
+                        floatingActionButton = {
+                            FloatingToolbarDefaults.StandardFloatingActionButton(
+                                onClick = onNavigateToAddShow,
+                                containerColor = colors.primaryContainer,
+                                contentColor = colors.onPrimaryContainer,
+                                modifier = Modifier.elementBorder(FloatingActionButtonDefaults.shape)
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Add Show")
+                            }
+                        }
                     ) {
-                        val navItems = listOf(
+                        val actions = listOf(
                             Triple(0, Icons.Rounded.Explore, "Discover"),
+                            Triple(-1, Icons.Rounded.Search, "Search Discover"),
                             Triple(1, Icons.Rounded.VideoLibrary, "Library"),
                             Triple(2, Icons.Rounded.Settings, "Settings")
                         )
-                        navItems.forEach { (tabIndex, icon, label) ->
-                            val selected = activeTab == tabIndex
-                            ExpressivePillNavItem(
-                                modifier = if (selected && !hideNavLabels) {
-                                    Modifier.weight(1f, fill = false)
-                                } else {
-                                    Modifier.width(48.dp)
-                                },
-                                selected = selected,
-                                icon = icon,
-                                label = label,
-                                hideNavLabels = hideNavLabels,
-                                activeContainerColor = activePillColor,
-                                activeContentColor = activeContentColor,
-                                inactiveContentColor = inactiveContentColor,
-                                onClick = { selectTab(tabIndex) }
-                            )
-                            if (tabIndex == 0) {
+                        actions.forEach { (tab, icon, label) ->
+                            if (activeTab == tab && showLabel) {
+                                FilledTonalButton(
+                                    onClick = { selectTab(tab) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.elementBorder(CircleShape).semantics { selected = true }
+                                ) {
+                                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(label, style = labelStyle, maxLines = 1)
+                                }
+                            } else if (tab == -1) {
                                 IconButton(onClick = { selectTab(0, focusSearch = true) }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = "Search Discover",
-                                        tint = inactiveContentColor,
-                                        modifier = Modifier.size(22.dp)
+                                    Icon(icon, contentDescription = label)
+                                }
+                            } else {
+                                FilledTonalIconToggleButton(
+                                    checked = activeTab == tab,
+                                    onCheckedChange = { selectTab(tab) },
+                                    modifier = Modifier.elementBorder(CircleShape),
+                                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                        containerColor = Color.Transparent
                                     )
+                                ) {
+                                    Icon(icon, contentDescription = label)
                                 }
                             }
                         }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // 2. Standalone Circular Add (+) Button (Material You Dynamic Theming)
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shadowElevation = 8.dp,
-                    tonalElevation = 4.dp,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                    ),
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            onNavigateToAddShow()
-                        }
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Add Show",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(26.dp)
-                        )
                     }
                 }
             }
@@ -279,34 +249,25 @@ fun BingeDashboardScreen(
                 val direction = if (targetState > initialState) 1 else -1
                 (
                     androidx.compose.animation.slideInHorizontally(
-                        animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = 280,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing
-                        )
+                        animationSpec = motion.defaultSpatialSpec()
                     ) { direction * (it / 12) } +
                         androidx.compose.animation.fadeIn(
-                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)
+                            animationSpec = motion.defaultEffectsSpec()
                         ) +
                         androidx.compose.animation.scaleIn(
                             initialScale = 0.985f,
-                            animationSpec = androidx.compose.animation.core.tween(
-                                durationMillis = 280,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing
-                            )
+                            animationSpec = motion.defaultSpatialSpec()
                         )
                 ).togetherWith(
                     androidx.compose.animation.slideOutHorizontally(
-                        animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = 170,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing
-                        )
+                        animationSpec = motion.fastSpatialSpec()
                     ) { -direction * (it / 18) } +
                         androidx.compose.animation.fadeOut(
-                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 150)
+                            animationSpec = motion.defaultEffectsSpec()
                         ) +
                         androidx.compose.animation.scaleOut(
                             targetScale = 0.99f,
-                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 170)
+                            animationSpec = motion.fastSpatialSpec()
                         )
                 )
             }
@@ -333,7 +294,7 @@ fun BingeDashboardScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(100.dp)
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(MaterialTheme.shapes.largeIncreased)
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -395,13 +356,13 @@ fun BingeDashboardScreen(
                         // Collapsible Expressive Analytics Card (collapsible by default)
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer
                             ),
-                            shape = RoundedCornerShape(20.dp),
+                            shape = MaterialTheme.shapes.large,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                                .elementBorder(RoundedCornerShape(20.dp))
+                                .elementBorder(MaterialTheme.shapes.large)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -437,13 +398,13 @@ fun BingeDashboardScreen(
                                             Text(
                                                 text = "Library overview",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 letterSpacing = 0.5.sp,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             Text(
                                                 text = "$totalTrackedTitles titles • ${completedTracked.size} completed",
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -461,7 +422,13 @@ fun BingeDashboardScreen(
                                     }
                                 }
 
-                                AnimatedVisibility(visible = isStatsExpanded) {
+                                AnimatedVisibility(
+                                    visible = isStatsExpanded,
+                                    enter = androidx.compose.animation.expandVertically(animationSpec = motion.defaultSpatialSpec()) +
+                                        androidx.compose.animation.fadeIn(animationSpec = motion.defaultEffectsSpec()),
+                                    exit = androidx.compose.animation.shrinkVertically(animationSpec = motion.fastSpatialSpec()) +
+                                        androidx.compose.animation.fadeOut(animationSpec = motion.defaultEffectsSpec())
+                                ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -474,7 +441,7 @@ fun BingeDashboardScreen(
                                         ) {
                                             Surface(
                                                 modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(14.dp),
+                                                shape = MaterialTheme.shapes.medium,
                                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                                                 border = androidx.compose.foundation.BorderStroke(
                                                     1.dp,
@@ -482,13 +449,13 @@ fun BingeDashboardScreen(
                                                 )
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
-                                                    Text("Titles", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("Titles", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     Text("$totalTrackedTitles", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                             Surface(
                                                 modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(14.dp),
+                                                shape = MaterialTheme.shapes.medium,
                                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                                                 border = androidx.compose.foundation.BorderStroke(
                                                     1.dp,
@@ -496,13 +463,13 @@ fun BingeDashboardScreen(
                                                 )
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
-                                                    Text("Episodes", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("Episodes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     Text("$totalEpisodesWatched", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                             Surface(
                                                 modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(14.dp),
+                                                shape = MaterialTheme.shapes.medium,
                                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                                                 border = androidx.compose.foundation.BorderStroke(
                                                     1.dp,
@@ -510,7 +477,7 @@ fun BingeDashboardScreen(
                                                 )
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
-                                                    Text("Finished", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("Finished", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     Text("${completedTracked.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
@@ -521,15 +488,14 @@ fun BingeDashboardScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text("Series Completion", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text("${(completionPercent * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                Text("Series Completion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("${(completionPercent * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                             }
-                                            LinearProgressIndicator(
+                                            LinearWavyProgressIndicator(
                                                 progress = { completionPercent },
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(8.dp)
-                                                    .clip(CircleShape),
+                                                    .height(12.dp),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                                             )
@@ -539,36 +505,56 @@ fun BingeDashboardScreen(
                             }
                         }
 
-                        // M3 Expressive SingleChoiceSegmentedButtonRow
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
+                        ButtonGroup(
+                            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                            modifier = Modifier.fillMaxWidth().selectableGroup()
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                         ) {
                             filterOptions.forEachIndexed { index, label ->
-                                SegmentedButton(
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = filterOptions.size),
-                                    onClick = { libraryFilterIndex = index },
-                                    selected = libraryFilterIndex == index,
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        inactiveContainerColor = Color.Transparent,
-                                        inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    val count = when (index) {
-                                        1 -> tvShowsTracked.size
-                                        2 -> moviesTracked.size
-                                        3 -> completedMatches.size
-                                        else -> matches.size
-                                    }
-                                    Text(
-                                        text = "$label ($count)",
-                                        fontSize = 12.sp,
-                                        fontWeight = if (libraryFilterIndex == index) FontWeight.Bold else FontWeight.Normal
-                                    )
+                                val count = when (index) {
+                                    1 -> tvShowsTracked.size
+                                    2 -> moviesTracked.size
+                                    3 -> completedMatches.size
+                                    else -> matches.size
                                 }
+                                val checked = libraryFilterIndex == index
+                                customItem(
+                                    buttonGroupContent = {
+                                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                        val shapes = when (index) {
+                                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            filterOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                        }
+                                        ToggleButton(
+                                            checked = checked,
+                                            onCheckedChange = { libraryFilterIndex = index },
+                                            shapes = shapes,
+                                            interactionSource = interaction,
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            modifier = Modifier.weight(1f).animateWidth(interaction)
+                                                .semantics {
+                                                    role = Role.RadioButton
+                                                    selected = checked
+                                                }
+                                        ) {
+                                            Text("$label ($count)", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                        }
+                                    },
+                                    menuContent = { menu ->
+                                        DropdownMenuItem(
+                                            text = { Text("$label ($count)") },
+                                            onClick = {
+                                                libraryFilterIndex = index
+                                                menu.dismiss()
+                                            },
+                                            modifier = Modifier.semantics {
+                                                role = Role.RadioButton
+                                                selected = checked
+                                            }
+                                        )
+                                    }
+                                )
                             }
                         }
 
@@ -595,7 +581,7 @@ fun BingeDashboardScreen(
                                             )
                                             if (tvShowsTracked.size > 2) {
                                                 TextButton(onClick = { libraryFilterIndex = 1 }) {
-                                                    Text("See All", fontSize = 12.sp)
+                                                    Text("See All", style = MaterialTheme.typography.bodySmall)
                                                 }
                                             }
                                         }
@@ -603,13 +589,13 @@ fun BingeDashboardScreen(
                                         if (tvShowsTracked.isEmpty()) {
                                             Card(
                                                 colors = CardDefaults.cardColors(
-                                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                                                 ),
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = MaterialTheme.shapes.small,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(horizontal = 16.dp)
-                                                    .elementBorder(RoundedCornerShape(12.dp))
+                                                    .elementBorder(MaterialTheme.shapes.small)
                                             ) {
                                                 Box(
                                                     modifier = Modifier.padding(16.dp),
@@ -660,7 +646,7 @@ fun BingeDashboardScreen(
                                             )
                                             if (moviesTracked.size > 2) {
                                                 TextButton(onClick = { libraryFilterIndex = 2 }) {
-                                                    Text("See All", fontSize = 12.sp)
+                                                    Text("See All", style = MaterialTheme.typography.bodySmall)
                                                 }
                                             }
                                         }
@@ -668,13 +654,13 @@ fun BingeDashboardScreen(
                                         if (moviesTracked.isEmpty()) {
                                             Card(
                                                 colors = CardDefaults.cardColors(
-                                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                                                 ),
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = MaterialTheme.shapes.small,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(horizontal = 16.dp)
-                                                    .elementBorder(RoundedCornerShape(12.dp))
+                                                    .elementBorder(MaterialTheme.shapes.small)
                                             ) {
                                                 Box(
                                                     modifier = Modifier.padding(16.dp),
@@ -732,7 +718,12 @@ fun BingeDashboardScreen(
             } else if (tab == 0) {
                 val discoveryState by viewModel.discoveryState.collectAsState()
                 when (discoveryState) {
-                    DiscoveryState.RESTORING -> return@AnimatedContent
+                    DiscoveryState.RESTORING -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LoadingIndicator()
+                        }
+                        return@AnimatedContent
+                    }
                     DiscoveryState.NEEDS_KEY, DiscoveryState.INVALID_KEY -> {
                         LaunchedEffect(requestDiscoverSearch) { requestDiscoverSearch = false }
                         DiscoverySetup(
@@ -911,20 +902,13 @@ fun BingeDashboardScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
-                            searchResults.chunked(2).forEachIndexed { rowIndex, resultRow ->
+                            searchResults.chunked(2).forEach { resultRow ->
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = true,
                                     enter = androidx.compose.animation.fadeIn(
-                                        animationSpec = androidx.compose.animation.core.tween(
-                                            durationMillis = 180,
-                                            delayMillis = (rowIndex * 25).coerceAtMost(150)
-                                        )
+                                        animationSpec = motion.defaultEffectsSpec()
                                     ) + androidx.compose.animation.slideInVertically(
-                                        animationSpec = androidx.compose.animation.core.tween(
-                                            durationMillis = 200,
-                                            delayMillis = (rowIndex * 25).coerceAtMost(150),
-                                            easing = androidx.compose.animation.core.FastOutSlowInEasing
-                                        )
+                                        animationSpec = motion.defaultSpatialSpec()
                                     ) { it / 24 }
                                 ) {
                                 Row(
@@ -976,19 +960,19 @@ fun BingeDashboardScreen(
                                 Text(
                                     text = "Featured spotlight",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     letterSpacing = 1.5.sp,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                                  
                                 Card(
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = MaterialTheme.shapes.extraExtraLarge,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(220.dp)
                                         .padding(horizontal = 16.dp)
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(MaterialTheme.shapes.extraExtraLarge)
                                         .clickable { selectedDiscoveryItem = featured },
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
@@ -1023,7 +1007,7 @@ fun BingeDashboardScreen(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(MaterialTheme.shapes.extraSmall)
                                                     .background(MaterialTheme.colorScheme.primary)
                                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
@@ -1482,8 +1466,8 @@ fun BingeDashboardScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1501,10 +1485,10 @@ fun BingeDashboardScreen(
                         items(quickGenres) { genre ->
                             SuggestionChip(
                                 onClick = { viewModel.onSearchQueryChanged(genre) },
-                                label = { Text(genre, fontSize = 12.sp) },
+                                label = { Text(genre, style = MaterialTheme.typography.bodySmall) },
                                 shape = CircleShape,
                                 colors = SuggestionChipDefaults.suggestionChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
                                 border = SuggestionChipDefaults.suggestionChipBorder(
@@ -1551,7 +1535,7 @@ fun BingeDashboardScreen(
                         // Real-time Search Results Grid
                         Text(
                             text = "Results (${searchResults.size})",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
                             color = MaterialTheme.colorScheme.primary,
@@ -1582,7 +1566,7 @@ fun BingeDashboardScreen(
                         // Default Trending Suggestions when search bar is idle
                         Text(
                             text = "Trending suggestions",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
                             color = MaterialTheme.colorScheme.primary,
@@ -1653,12 +1637,14 @@ fun BingeDashboardScreen(
         val item = selectedDiscoveryItem!!
         var detailState by remember { mutableStateOf<com.jbuilds.bingemode.data.repository.DiscoveryDetail?>(null) }
         var isDetailLoading by remember { mutableStateOf(true) }
+        val detailHeaderAlpha by animateFloatAsState(
+            targetValue = if (isDetailLoading) 0f else 1f,
+            animationSpec = motion.defaultEffectsSpec(),
+            label = "discoveryDetailAlpha"
+        )
         val detailHeaderProgress by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (isDetailLoading) 0f else 1f,
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 260,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
-            ),
+            animationSpec = motion.defaultSpatialSpec(),
             label = "discoveryDetailHeader"
         )
 
@@ -1695,7 +1681,7 @@ fun BingeDashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                alpha = detailHeaderProgress
+                                alpha = detailHeaderAlpha.coerceIn(0f, 1f)
                                 translationY = (1f - detailHeaderProgress) * 12.dp.toPx()
                             },
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1705,8 +1691,8 @@ fun BingeDashboardScreen(
                             modifier = Modifier
                                 .width(110.dp)
                                 .aspectRatio(0.68f)
-                                .elementBorder(RoundedCornerShape(16.dp))
-                                .clip(RoundedCornerShape(16.dp))
+                                .elementBorder(MaterialTheme.shapes.medium)
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             val posterUrl = detailState?.poster ?: item.poster?.replace("/w500/", "/original/")
@@ -1749,7 +1735,7 @@ fun BingeDashboardScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.extraSmall)
                                         .background(
                                             if (isMovie) MaterialTheme.colorScheme.tertiaryContainer 
                                             else MaterialTheme.colorScheme.secondaryContainer
@@ -1769,7 +1755,7 @@ fun BingeDashboardScreen(
                                 if (!extraMeta.isNullOrBlank()) {
                                     Text(
                                         text = extraMeta,
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1790,7 +1776,7 @@ fun BingeDashboardScreen(
                                 )
                                 Text(
                                     text = "/10",
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1799,7 +1785,7 @@ fun BingeDashboardScreen(
                             if (!runtimeInfo.isNullOrBlank()) {
                                 Text(
                                     text = runtimeInfo,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1826,13 +1812,13 @@ fun BingeDashboardScreen(
                                 items(genresList) { genre ->
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(MaterialTheme.shapes.extraSmall)
                                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                     ) {
                                         Text(
                                             text = genre,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -1873,7 +1859,7 @@ fun BingeDashboardScreen(
                             onNavigateToArtworkGallery(item)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text("Photos & Artwork")
                     }
@@ -1884,7 +1870,7 @@ fun BingeDashboardScreen(
                             selectedDiscoveryItem = null
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -1922,25 +1908,22 @@ fun DiscoveryCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-        ),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "PressScale"
     )
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
         modifier = Modifier
             .width(140.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .elementBorder(RoundedCornerShape(24.dp))
+            .elementBorder(MaterialTheme.shapes.largeIncreased)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -1956,8 +1939,8 @@ fun DiscoveryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.68f)
-                    .elementBorder(RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
+                    .elementBorder(MaterialTheme.shapes.medium)
+                    .clip(MaterialTheme.shapes.medium)
             ) {
                 if (item.poster != null) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -1997,7 +1980,7 @@ fun DiscoveryCard(
                 Box(
                     modifier = Modifier
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(Color.Black.copy(alpha = 0.72f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .align(Alignment.TopStart),
@@ -2028,7 +2011,7 @@ fun DiscoveryCard(
             Text(
                 text = item.title,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -2097,18 +2080,15 @@ fun ShowGridCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-        ),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "PressScale"
     )
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
         elevation = CardDefaults.cardElevation(defaultElevation = if (isPressed) 2.dp else 4.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -2116,8 +2096,8 @@ fun ShowGridCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .elementBorder(RoundedCornerShape(24.dp))
-            .clip(RoundedCornerShape(24.dp))
+            .elementBorder(MaterialTheme.shapes.largeIncreased)
+            .clip(MaterialTheme.shapes.largeIncreased)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -2134,8 +2114,8 @@ fun ShowGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.68f)
-                    .elementBorder(RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
+                    .elementBorder(MaterialTheme.shapes.medium)
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 if (show.poster != null) {
@@ -2241,12 +2221,12 @@ fun ShowGridCard(
                             remaining == 0L -> "Releases today"
                             else -> "Release date passed"
                         },
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     if (remaining != null) {
-                        Text(show.releaseDate.orEmpty(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(show.releaseDate.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else if (show.seasonData.isNotEmpty()) {
                     val currentSeasonObj = show.seasonData.find { s -> s.number == show.season }
@@ -2261,12 +2241,12 @@ fun ShowGridCard(
                     ) {
                         Text(
                             text = "Season ${show.season}",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = if (isFinished) "Finished" else "${show.episode}/$totalEpisodes",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
                         )
@@ -2291,12 +2271,12 @@ fun ShowGridCard(
                     ) {
                         Text(
                             text = if (show.status == "Movie") "Movie" else "Custom Show",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = if (isFinished) "Watched" else "Tracking",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
                         )
@@ -2329,8 +2309,8 @@ fun PullToViewAllItem(
         modifier = Modifier
             .width(136.dp)
             .height(200.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f))
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable { onTrigger() }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -2387,95 +2367,11 @@ fun PullToViewAllItem(
             
             Text(
                 text = if (progress >= 0.6f) "Release to view" else "Pull to view all",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-        }
-    }
-}
-
-@Composable
-fun ExpressivePillNavItem(
-    modifier: Modifier,
-    selected: Boolean,
-    icon: ImageVector,
-    label: String,
-    hideNavLabels: Boolean,
-    activeContainerColor: Color,
-    activeContentColor: Color,
-    inactiveContentColor: Color,
-    onClick: () -> Unit
-) {
-    val containerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) activeContainerColor else Color.Transparent,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-        ),
-        label = "pillContainerColor"
-    )
-    val contentColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) activeContentColor else inactiveContentColor,
-        animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessLow),
-        label = "pillContentColor"
-    )
-
-    BoxWithConstraints(
-        modifier = modifier
-            .height(52.dp)
-            .widthIn(min = 48.dp)
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val labelStyle = LocalTextStyle.current.copy(
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            letterSpacing = 0.1.sp
-        )
-        val showLabel = if (selected && !hideNavLabels) {
-            val textWidth = rememberTextMeasurer().measure(label, labelStyle, softWrap = false).size.width
-            val iconAndGap = with(LocalDensity.current) { 22.dp.roundToPx() + 8.dp.roundToPx() }
-            textWidth + iconAndGap <= constraints.maxWidth
-        } else false
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showLabel,
-                enter = androidx.compose.animation.expandHorizontally(
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-                    )
-                ) + androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.shrinkHorizontally(
-                    animationSpec = androidx.compose.animation.core.spring(
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
-                    )
-                ) + androidx.compose.animation.fadeOut()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = label,
-                        color = contentColor,
-                        style = labelStyle,
-                        maxLines = 1
-                    )
-                }
-            }
         }
     }
 }
@@ -2491,25 +2387,22 @@ fun DiscoveryCardWithTrack(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1.0f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-        ),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "pressScale"
     )
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .elementBorder(RoundedCornerShape(22.dp))
+            .elementBorder(MaterialTheme.shapes.large)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -2525,8 +2418,8 @@ fun DiscoveryCardWithTrack(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.7f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .elementBorder(RoundedCornerShape(16.dp))
+                    .clip(MaterialTheme.shapes.medium)
+                    .elementBorder(MaterialTheme.shapes.medium)
             ) {
                 if (item.poster != null) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -2567,7 +2460,7 @@ fun DiscoveryCardWithTrack(
                 Box(
                     modifier = Modifier
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(Color.Black.copy(alpha = 0.75f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .align(Alignment.TopStart),
@@ -2596,7 +2489,7 @@ fun DiscoveryCardWithTrack(
                 Box(
                     modifier = Modifier
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(
                             if (item.status == "Movie") MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f)
                             else MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
@@ -2664,7 +2557,7 @@ fun DiscoveryCardWithTrack(
                     )
                     Text(
                         text = if (item.isMovie()) "Release info" else if (isTracked) "Tracked" else "Track",
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -2687,7 +2580,10 @@ fun SearchBottomSheetDialog(
     val trendingMovies by viewModel.trendingMovies.collectAsState()
     val trendingTv by viewModel.trendingTvShows.collectAsState()
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2758,8 +2654,8 @@ fun SearchBottomSheetDialog(
                 modifier = Modifier.fillMaxWidth(),
                 shape = CircleShape,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 ),

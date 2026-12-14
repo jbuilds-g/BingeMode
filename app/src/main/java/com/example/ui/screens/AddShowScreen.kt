@@ -371,11 +371,11 @@ fun AddShowScreen(
                             )
                         }
 
+                        val ratingSlider = rememberSliderState(value = rating, steps = 99, trackRange = 0f..10f)
+                        ratingSlider.value = rating
                         Slider(
-                            value = rating,
+                            state = ratingSlider,
                             onValueChange = { rating = it },
-                            valueRange = 0f..10f,
-                            steps = 99,
                             colors = SliderDefaults.colors(
                                 activeTrackColor = MaterialTheme.colorScheme.primary,
                                 thumbColor = MaterialTheme.colorScheme.primary

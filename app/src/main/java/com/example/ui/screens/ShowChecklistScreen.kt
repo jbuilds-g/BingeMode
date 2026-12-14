@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,7 +39,7 @@ import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 import com.jbuilds.bingemode.utils.AutoCheckHelper
 import com.jbuilds.bingemode.utils.EpisodeTracker
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShowChecklistScreen(
     showId: Int,
@@ -65,7 +66,7 @@ fun ShowChecklistScreen(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        MaterialTheme.colorScheme.surfaceContainer,
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                     )
                 )
@@ -98,10 +99,13 @@ fun ShowChecklistScreen(
         }
     ) { innerPadding ->
         if (isLoading || showState == null) {
-            DetailSkeleton(
-                modifier = Modifier.padding(innerPadding).padding(horizontal = 16.dp, vertical = 8.dp),
-                checklist = true
-            )
+            Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                DetailSkeleton(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    checklist = true
+                )
+                ContainedLoadingIndicator(Modifier.align(Alignment.Center))
+            }
         } else {
             val show = showState!!
             val currentSeasonDetails = show.seasonData.find { s -> s.number == show.season }
@@ -127,14 +131,14 @@ fun ShowChecklistScreen(
                     val banner = autoMarkBanner!!
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = MaterialTheme.shapes.large,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .elementBorder(RoundedCornerShape(20.dp))
+                            .elementBorder(MaterialTheme.shapes.large)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -184,7 +188,7 @@ fun ShowChecklistScreen(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Rounded.Undo,
+                                        imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.Undo,
                                         contentDescription = "Undo",
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -213,10 +217,10 @@ fun ShowChecklistScreen(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                             ),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .elementBorder(RoundedCornerShape(18.dp))
+                                .elementBorder(MaterialTheme.shapes.medium)
                         ) {
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 if (show.poster != null) {
@@ -262,7 +266,7 @@ fun ShowChecklistScreen(
                                                 Text(
                                                     text = "${show.rating}",
                                                     fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
@@ -270,19 +274,18 @@ fun ShowChecklistScreen(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     val progress = if (totalEps > 0) watchedCount.toFloat() / totalEps else 0f
-                                    LinearProgressIndicator(
+                                    LinearWavyProgressIndicator(
                                         progress = { progress },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(100.dp)),
+                                            .height(12.dp),
                                         color = MaterialTheme.colorScheme.primary,
                                         trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = "Binge Progress: $watchedCount of $totalEps watched",
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -317,7 +320,7 @@ fun ShowChecklistScreen(
                                 Text(
                                     text = "Seasons",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     letterSpacing = 1.sp
                                 )
@@ -327,7 +330,7 @@ fun ShowChecklistScreen(
                                 ) {
                                     Text(
                                         text = "Season ${show.season} Active",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -373,7 +376,7 @@ fun ShowChecklistScreen(
                                                 Text(
                                                     text = "Season $sNum",
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 12.sp
+                                                    style = MaterialTheme.typography.bodySmall
                                                 )
                                                 if (isComplete) {
                                                     Icon(
@@ -391,11 +394,11 @@ fun ShowChecklistScreen(
                                                 }
                                             }
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                             labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     )
@@ -416,7 +419,7 @@ fun ShowChecklistScreen(
                                             label = {
                                                 Text(
                                                     text = "+ Season $nextSeasonCandidate",
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             },
@@ -427,7 +430,7 @@ fun ShowChecklistScreen(
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                             },
-                                            shape = RoundedCornerShape(12.dp)
+                                            shape = MaterialTheme.shapes.small
                                         )
                                     }
                                 }
@@ -439,7 +442,7 @@ fun ShowChecklistScreen(
                         Text(
                             text = "Episodes",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                         )
@@ -485,10 +488,10 @@ fun ShowChecklistScreen(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.tertiaryContainer
                                     ),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .elementBorder(RoundedCornerShape(16.dp))
+                                        .elementBorder(MaterialTheme.shapes.medium)
                                         .padding(vertical = 12.dp)
                                 ) {
                                     Column(
@@ -798,9 +801,9 @@ private fun MovieReleaseContent(show: Show, onRemove: () -> Unit, modifier: Modi
     ) {
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth().elementBorder(RoundedCornerShape(24.dp))
+                shape = MaterialTheme.shapes.largeIncreased,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth().elementBorder(MaterialTheme.shapes.largeIncreased)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -809,7 +812,7 @@ private fun MovieReleaseContent(show: Show, onRemove: () -> Unit, modifier: Modi
                 ) {
                     Box(
                         modifier = Modifier.width(108.dp).aspectRatio(2f / 3f)
-                            .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface),
+                            .clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         if (show.poster != null) {
@@ -822,7 +825,7 @@ private fun MovieReleaseContent(show: Show, onRemove: () -> Unit, modifier: Modi
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(show.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(status, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-                        Text("Release date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Release date", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (remaining == null) "Unknown" else show.releaseDate.orEmpty(), fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -830,8 +833,8 @@ private fun MovieReleaseContent(show: Show, onRemove: () -> Unit, modifier: Modi
         }
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().elementBorder(RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().elementBorder(MaterialTheme.shapes.largeIncreased),
+                shape = MaterialTheme.shapes.largeIncreased,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(
@@ -885,18 +888,19 @@ fun EpisodeProgressRow(
         } else {
             MaterialTheme.colorScheme.surface
         },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "epContainerColor"
     )
     val runtimeLabel = com.jbuilds.bingemode.utils.RuntimeFormatter.format(runtime)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         elevation = CardDefaults.cardElevation(defaultElevation = if (isWatched) 0.dp else 1.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .elementBorder(RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .elementBorder(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.medium)
             .clickable { onClick() }
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -913,15 +917,15 @@ fun EpisodeProgressRow(
                     Box(
                         modifier = Modifier
                             .size(25.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(
                                 if (isWatched) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                else MaterialTheme.colorScheme.surfaceContainer
                             )
                             .border(
                                 width = if (isWatched) 0.dp else 1.5.dp,
                                 color = if (isWatched) Color.Transparent else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = MaterialTheme.shapes.extraSmall
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -940,7 +944,7 @@ fun EpisodeProgressRow(
                     modifier = Modifier
                         .width(104.dp)
                         .height(64.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
@@ -967,7 +971,7 @@ fun EpisodeProgressRow(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "S$seasonNum E$episodeNum",
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 0.5.sp
@@ -984,7 +988,7 @@ fun EpisodeProgressRow(
                     if (runtimeLabel != null) {
                         Text(
                             text = runtimeLabel,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1008,19 +1012,21 @@ fun EpisodeProgressRow(
 
             AnimatedVisibility(
                 visible = expandedOverview && !overview.isNullOrBlank(),
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
             ) {
                 Column(
                     modifier = Modifier
                         .padding(top = 10.dp, start = 56.dp, end = 8.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = overview ?: "",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         lineHeight = 17.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1076,16 +1082,17 @@ fun AutoCheckConfigCard(
 
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "chevronRotation"
     )
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
-            .elementBorder(RoundedCornerShape(22.dp))
-            .animateContentSize()
+            .elementBorder(MaterialTheme.shapes.large)
+            .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1143,7 +1150,7 @@ fun AutoCheckConfigCard(
                             Surface(
                                 shape = RoundedCornerShape(100.dp),
                                 color = if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                        else MaterialTheme.colorScheme.surfaceContainer
                             ) {
                                 Text(
                                     text = if (enabled) "ACTIVE" else "OFF",
@@ -1162,7 +1169,7 @@ fun AutoCheckConfigCard(
                             } else {
                                 "Off • Tap to configure schedule"
                             },
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1196,8 +1203,10 @@ fun AutoCheckConfigCard(
             // Collapsible Details Section
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                    fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                    fadeOut(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec())
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1208,7 +1217,7 @@ fun AutoCheckConfigCard(
                     // Next Run Expressive Callout Banner
                     if (enabled) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
@@ -1275,9 +1284,9 @@ fun AutoCheckConfigCard(
                                         onSaveConfig(enabled, daysValue, "$selectedHour:$selectedMinute", selectedType, episodesCount)
                                     },
                                     label = {
-                                        Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(text = label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                     },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = MaterialTheme.shapes.small,
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -1317,10 +1326,10 @@ fun AutoCheckConfigCard(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(40.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .background(
                                             if (isSelected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
+                                            else MaterialTheme.colorScheme.surfaceContainer
                                         )
                                         .clickable {
                                             val newSet = if (isSelected) daysSet - dayInt else daysSet + dayInt
@@ -1332,7 +1341,7 @@ fun AutoCheckConfigCard(
                                 ) {
                                     Text(
                                         text = dayLabel,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1366,9 +1375,9 @@ fun AutoCheckConfigCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MaterialTheme.shapes.small,
                                 colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 ),
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
@@ -1417,12 +1426,12 @@ fun AutoCheckConfigCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
                                     .border(
                                         1.dp,
                                         MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
-                                        RoundedCornerShape(12.dp)
+                                        MaterialTheme.shapes.small
                                     )
                             ) {
                                 Box(
@@ -1472,7 +1481,7 @@ fun AutoCheckConfigCard(
                     // Test Action: Run Check Now
                     FilledTonalButton(
                         onClick = onTriggerManualCheck,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(

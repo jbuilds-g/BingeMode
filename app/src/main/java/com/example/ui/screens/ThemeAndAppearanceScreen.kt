@@ -57,6 +57,7 @@ fun ThemeAndAppearanceScreen(
     val use24HourClock by viewModel.use24HourClock.collectAsState()
     val elementBorders by viewModel.elementBorders.collectAsState()
     val hideNavLabels by viewModel.hideNavLabels.collectAsState()
+    val sequentialAutoFill by viewModel.sequentialAutoFill.collectAsState()
 
     var isVisualStylesExpanded by remember { mutableStateOf(true) }
     var isTimeManagementExpanded by remember { mutableStateOf(true) }
@@ -153,13 +154,13 @@ fun ThemeAndAppearanceScreen(
             // Visual Styles Section
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.largeIncreased,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .elementBorder(RoundedCornerShape(24.dp))
+                    .elementBorder(MaterialTheme.shapes.largeIncreased)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -220,7 +221,7 @@ fun ThemeAndAppearanceScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
+                                            .clip(MaterialTheme.shapes.medium)
                                             .clickable { viewModel.saveDisplayMode(modeId) }
                                             .padding(vertical = 8.dp)
                                     ) {
@@ -230,12 +231,12 @@ fun ThemeAndAppearanceScreen(
                                                 .background(
                                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                                     else MaterialTheme.colorScheme.surfaceVariant,
-                                                    shape = RoundedCornerShape(16.dp)
+                                                    shape = MaterialTheme.shapes.medium
                                                 )
                                                 .border(
                                                     width = if (isSelected) 2.dp else 1.dp,
                                                     color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                                    shape = RoundedCornerShape(16.dp)
+                                                    shape = MaterialTheme.shapes.medium
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -275,12 +276,12 @@ fun ThemeAndAppearanceScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(width = 80.dp, height = 140.dp)
-                                                .clip(RoundedCornerShape(16.dp))
+                                                .clip(MaterialTheme.shapes.medium)
                                                 .background(preset.backgroundColor)
                                                 .border(
                                                     width = if (isSelected) 3.dp else 1.dp,
                                                     color = if (isSelected) preset.secondaryColor else Color.Transparent,
-                                                    shape = RoundedCornerShape(16.dp)
+                                                    shape = MaterialTheme.shapes.medium
                                                 )
                                                 .clickable { viewModel.saveThemeMode(preset.id) }
                                         ) {
@@ -305,7 +306,7 @@ fun ThemeAndAppearanceScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth(0.9f)
                                                         .height(30.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clip(MaterialTheme.shapes.extraSmall)
                                                         .background(preset.primaryColor.copy(alpha = 0.2f))
                                                 ) {
                                                     Row(
@@ -360,76 +361,30 @@ fun ThemeAndAppearanceScreen(
                                 }
                             }
 
-                            // Empty
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { viewModel.saveElementBorders(!elementBorders) }
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Element Borders",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Adds a sharp, ultra-thin border around all containers and media cards.",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                AppearanceToggle(
+                                    index = 0,
+                                    title = "Element Borders",
+                                    description = "Adds a thin border around containers and media cards.",
                                     checked = elementBorders,
-                                    onCheckedChange = { viewModel.saveElementBorders(it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                                    )
+                                    onCheckedChange = viewModel::saveElementBorders
                                 )
-                            }
-                            
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                            
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { viewModel.saveHideNavLabels(!hideNavLabels) }
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Hide Navigation Labels",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Removes text descriptions under the main navigation bar icons for a cleaner layout.",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
+                                AppearanceToggle(
+                                    index = 1,
+                                    title = "Hide Navigation Labels",
+                                    description = "Shows icons without text in the bottom toolbar.",
                                     checked = hideNavLabels,
-                                    onCheckedChange = { viewModel.saveHideNavLabels(it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                                    )
+                                    onCheckedChange = viewModel::saveHideNavLabels
+                                )
+                                AppearanceToggle(
+                                    index = 2,
+                                    title = "Sequential Auto-Fill",
+                                    description = "Marks earlier episodes when you select a later episode.",
+                                    checked = sequentialAutoFill,
+                                    onCheckedChange = viewModel::saveSequentialAutoFill
                                 )
                             }
+
                         }
                     }
                 }
@@ -438,13 +393,13 @@ fun ThemeAndAppearanceScreen(
             // Time Management Section
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.largeIncreased,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .elementBorder(RoundedCornerShape(24.dp))
+                    .elementBorder(MaterialTheme.shapes.largeIncreased)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -502,15 +457,15 @@ fun ThemeAndAppearanceScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(MaterialTheme.shapes.largeIncreased)
                                         .background(
                                             if (!use24HourClock) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                            else MaterialTheme.colorScheme.surfaceContainerLow
                                         )
                                         .border(
                                             width = 1.dp,
                                             color = if (!use24HourClock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(24.dp)
+                                            shape = MaterialTheme.shapes.largeIncreased
                                         )
                                         .clickable { viewModel.saveUse24HourClock(false) }
                                         .padding(vertical = 12.dp, horizontal = 16.dp)
@@ -539,15 +494,15 @@ fun ThemeAndAppearanceScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(MaterialTheme.shapes.largeIncreased)
                                         .background(
                                             if (use24HourClock) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                            else MaterialTheme.colorScheme.surfaceContainerLow
                                         )
                                         .border(
                                             width = 1.dp,
                                             color = if (use24HourClock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                                            shape = RoundedCornerShape(24.dp)
+                                            shape = MaterialTheme.shapes.largeIncreased
                                         )
                                         .clickable { viewModel.saveUse24HourClock(true) }
                                         .padding(vertical = 12.dp, horizontal = 16.dp)
@@ -580,13 +535,13 @@ fun ThemeAndAppearanceScreen(
             // Behavior Preference Section
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
-                shape = RoundedCornerShape(24.dp),
+                shape = MaterialTheme.shapes.largeIncreased,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .elementBorder(RoundedCornerShape(24.dp))
+                    .elementBorder(MaterialTheme.shapes.largeIncreased)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -622,7 +577,6 @@ fun ThemeAndAppearanceScreen(
                     }
 
                     AnimatedVisibility(visible = isBehaviorExpanded) {
-                        val sequentialAutoFill by viewModel.sequentialAutoFill.collectAsState()
                         
                         // Looping animation state
                         val infiniteTransition = rememberInfiniteTransition(label = "behaviorAnim")
@@ -642,46 +596,14 @@ fun ThemeAndAppearanceScreen(
                                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { viewModel.saveSequentialAutoFill(!sequentialAutoFill) }
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Sequential Auto-Fill",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Toggle to change how bulk episode tracking behaves when selecting an advanced episode.",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = sequentialAutoFill,
-                                    onCheckedChange = { viewModel.saveSequentialAutoFill(it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                                    )
-                                )
-                            }
-                            
                             // Animation Box
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(120.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .background(MaterialTheme.colorScheme.surface)
-                                    .elementBorder(RoundedCornerShape(16.dp)),
+                                    .elementBorder(MaterialTheme.shapes.medium),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(
@@ -699,9 +621,9 @@ fun ThemeAndAppearanceScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(if (ep1Checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(8.dp)),
+                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), MaterialTheme.shapes.extraSmall),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (ep1Checked) {
@@ -716,9 +638,9 @@ fun ThemeAndAppearanceScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(if (ep2Checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(8.dp)),
+                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), MaterialTheme.shapes.extraSmall),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (ep2Checked) {
@@ -733,9 +655,9 @@ fun ThemeAndAppearanceScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.extraSmall)
                                                 .background(if (ep3Checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(8.dp)),
+                                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), MaterialTheme.shapes.extraSmall),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (ep3Checked) {
@@ -771,5 +693,26 @@ fun ThemeAndAppearanceScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppearanceToggle(
+    index: Int,
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val shapes = ListItemDefaults.segmentedShapes(index, count = 3)
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        shapes = shapes,
+        modifier = Modifier.fillMaxWidth().elementBorder(shapes.shape),
+        supportingContent = { Text(description) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) }
+    ) {
+        Text(title, fontWeight = FontWeight.Bold)
     }
 }

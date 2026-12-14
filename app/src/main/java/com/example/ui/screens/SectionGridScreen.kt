@@ -124,7 +124,7 @@ fun SectionGridScreen(
                 brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        MaterialTheme.colorScheme.surfaceContainer,
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                     )
                 )
@@ -233,8 +233,8 @@ fun SectionGridScreen(
                             modifier = Modifier
                                 .width(110.dp)
                                 .aspectRatio(0.68f)
-                                .elementBorder(RoundedCornerShape(16.dp))
-                                .clip(RoundedCornerShape(16.dp))
+                                .elementBorder(MaterialTheme.shapes.medium)
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             val posterUrl = detailState?.poster ?: item.poster
@@ -277,7 +277,7 @@ fun SectionGridScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.extraSmall)
                                         .background(
                                             if (isMovie) MaterialTheme.colorScheme.tertiaryContainer 
                                             else MaterialTheme.colorScheme.secondaryContainer
@@ -354,7 +354,7 @@ fun SectionGridScreen(
                                 items(genresList) { genre ->
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(MaterialTheme.shapes.extraSmall)
                                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                     ) {
@@ -401,7 +401,7 @@ fun SectionGridScreen(
                             selectedItem = null
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -434,12 +434,12 @@ fun GridDiscoveryCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier
             .fillMaxWidth()
-            .elementBorder(RoundedCornerShape(16.dp))
+            .elementBorder(MaterialTheme.shapes.medium)
             .clickable { onClick() }
     ) {
         Column(
@@ -484,7 +484,7 @@ fun GridDiscoveryCard(
                 Box(
                     modifier = Modifier
                         .padding(8.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(Color.Black.copy(alpha = 0.72f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                         .align(Alignment.TopStart),
