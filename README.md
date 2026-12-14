@@ -1,66 +1,50 @@
 # BingeMode
 
-BingeMode is an Android app for discovering movies and TV shows, keeping a watchlist, and tracking episode progress.
+BingeMode is an Android app for discovering movies and TV shows, tracking TV episodes, and following upcoming movie releases.
 
-> **Development status:** BingeMode is actively being developed. The app and its features may be incomplete, change over time, or contain bugs.
+## Install
+
+BingeMode requires **Android 7.0 (API 24) or newer**. For a published version, download the universal APK from [GitHub Releases](https://github.com/jbuilds-g/BingeMode/releases). The [Android CI workflow](https://github.com/jbuilds-g/BingeMode/actions/workflows/android.yml) also builds a `BingeMode-universal` artifact.
 
 ## Features
 
-- Discover movies and TV shows with curated feeds.
-- Search for movies and series using TMDB.
-- Keep a personal watchlist.
-- Track watched episodes and season progress.
-- Configure scheduled auto-checks for shows.
-- Receive notifications for supported reminders and automation.
-- Customize the app's appearance and display preferences.
-- Export and import backups of your show list and supported settings.
+- Browse trending, popular, top-rated, and upcoming titles, explore by genre, and search the TMDB catalog.
+- Keep a TV library with season and episode checklists. Add shows from TMDB or create manual entries. Optional sequential auto-fill marks earlier episodes when you check a later one.
+- Schedule automatic episode check-offs and get a notification with an Undo action.
+- Follow movies with a verified future TMDB release date. BingeMode checks for date changes and can notify you when the listed release date arrives. Enable notifications to receive alerts.
+- Browse title artwork and save or share images.
+- Customize the Material 3 Expressive interface with light, dark, system, and AMOLED display modes, preset palettes, and Adaptive wallpaper colors on Android 12 and later.
+- Save and restore your library, episode progress, and supported settings as a JSON file or text.
 
 ## TMDB setup
 
-Discover needs a TMDB API key. You can still track shows manually without one.
+Discover, online title search, artwork, and movie release tracking need a TMDB API key. You can create manual TV entries and track episodes without one.
 
 1. Open **Discover** and tap **Open TMDB API settings**.
 2. Sign in to [TMDB](https://www.themoviedb.org/settings/api) and request a developer key if needed.
 3. Copy **API Key (v3 auth)**, paste it into Discover, and tap **Save and discover**.
 
-You can change or remove the key in **Settings**.
+You can change or remove the key in **Settings → TMDB API key**.
 
 Keep your API key private. Do not commit it to the repository.
 
-## Build
-
-BingeMode is an Android project built with Kotlin and Jetpack Compose.
-
-1. Clone this repository.
-2. Open the project in Android Studio.
-3. Allow Gradle to sync and install any required Android SDK components.
-4. Select the **app** run configuration and run it on an Android device or emulator.
-
-### Project requirements
-
-- Android minimum SDK: **24**
-- Compile SDK: **36**
-- Target SDK: **36**
-- Application ID: `com.jbuilds.bingemode`
-
-## Tech stack
-
-- Kotlin
-- Jetpack Compose and Material 3
-- AndroidX Navigation
-- Room for local database storage
-- Retrofit and OkHttp for network requests
-- Moshi for JSON serialization
-- Coil for image loading
-- Kotlin Coroutines and Flow
-
 ## Data and backups
 
-Show and episode-tracking data is stored locally using Room. BingeMode also provides backup export and import in Settings. Keep your own backup copies when moving between devices or reinstalling the app.
+BingeMode stores your library and watch progress locally using Room. Open **Settings → Backup & restore** to save a JSON file, share backup text, or review a backup before restoring it. Confirming a restore replaces your current library and applies the supported settings included in the backup. BingeMode’s JSON backups exclude your TMDB API key.
+
+## Build
+
+BingeMode is built with Kotlin and Jetpack Compose. Open the project in Android Studio, sync Gradle, then run the **app** configuration on a device or emulator.
+
+- **Build tools used by Android CI:** JDK 17 and Gradle 9.7.1
+- **Android SDK:** Compile SDK 37.1, target SDK 36, minimum SDK 24
+- **Application ID:** `com.jbuilds.bingemode`
+
+With the required SDK and Gradle installed, run `gradle assembleDebug` to build debug APKs and `gradle test` to run unit tests.
 
 ## Contributing
 
-BingeMode is under active development. Bug reports, feedback, and contributions are welcome. Please check the current implementation before assuming a feature or behavior is finalized.
+BingeMode is under active development. Bug reports, feedback, and contributions are welcome.
 
 ## Third-party services
 
