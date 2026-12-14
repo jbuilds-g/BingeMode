@@ -4,6 +4,14 @@
 
 ---
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
+![Version](https://img.shields.io/github/v/release/jbuilds-g/BingeMode?logo=github&label=Release&cacheSeconds=3600)
+![Platform: Android](https://img.shields.io/badge/Platform-Android-brightgreen)
+![downloads](https://img.shields.io/github/downloads/jbuilds-g/BingeMode/total?logo=github&label=Downloads&cacheSeconds=3600)
+![Stars](https://img.shields.io/github/stars/jbuilds-g/BingeMode)
+ 
+---
+
 ## Install
 
 BingeMode requires **Android 7.0 (API 24) or newer**. For a published version, download the universal APK from [GitHub Releases](https://github.com/jbuilds-g/BingeMode/releases). The [Android CI workflow](https://github.com/jbuilds-g/BingeMode/actions/workflows/android.yml) also builds a `BingeMode-universal` artifact.
