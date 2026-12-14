@@ -1323,6 +1323,42 @@ fun BingeDashboardScreen(
                             }
                         }
 
+                        // Popular TV Shows row
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Popular Series Right Now",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                            if (popularTvShows.isEmpty()) {
+                                Text(
+                                    text = "No shows found.",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            } else {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(popularTvShows, key = { it.tmdbId ?: it.id }) { tv ->
+                                        DiscoveryCard(item = tv) {
+                                            selectedDiscoveryItem = tv
+                                        }
+                                    }
+                                    item {
+                                        PullToViewAllItem { onNavigateToSectionGrid("popular_tv") }
+                                    }
+                                }
+                            }
+                        }
+
                         // Dedicated genre sections
                         discoveryGenres.take(visibleGenreCount).forEach { (genreName, movieGenreId, tvGenreId) ->
                             val genreKey = "${movieGenreId}_${tvGenreId}"
@@ -1398,42 +1434,6 @@ fun BingeDashboardScreen(
                                             DiscoveryCard(item = item) { selectedDiscoveryItem = item }
                                         }
                                         item { PullToViewAllItem { onNavigateToSectionGrid("genre_${movieGenreId}_${tvGenreId}") } }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Popular TV Shows row
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Popular Series Right Now",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                            if (popularTvShows.isEmpty()) {
-                                Text(
-                                    text = "No shows found.",
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                            } else {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(popularTvShows, key = { it.tmdbId ?: it.id }) { tv ->
-                                        DiscoveryCard(item = tv) {
-                                            selectedDiscoveryItem = tv
-                                        }
-                                    }
-                                    item {
-                                        PullToViewAllItem { onNavigateToSectionGrid("popular_tv") }
                                     }
                                 }
                             }
