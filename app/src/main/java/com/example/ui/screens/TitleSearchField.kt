@@ -22,6 +22,7 @@ internal fun TitleSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
+    modifier: Modifier = Modifier,
     selectedFilter: SearchFilter? = null,
     onFilterClick: ((SearchFilter) -> Unit)? = null
 ) {
@@ -51,7 +52,7 @@ internal fun TitleSearchField(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
             ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)
         )
         if (query.isNotBlank() && onFilterClick != null) {
             LazyRow(

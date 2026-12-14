@@ -53,10 +53,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,12 +96,18 @@ fun BingeDashboardScreen(
     val shows by viewModel.trackedShows.collectAsState()
     var showDeleteConfirmDialogForId by remember { mutableStateOf<Int?>(null) }
     var activeTab by rememberSaveable { mutableIntStateOf(0) }
+    var requestDiscoverSearch by remember { mutableStateOf(false) }
     var libraryQuery by rememberSaveable { mutableStateOf("") }
     var libraryFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var isFabExpanded by remember { mutableStateOf(false) }
     var selectedDiscoveryItem by remember { mutableStateOf<Show?>(null) }
     val hideNavLabels by viewModel.hideNavLabels.collectAsState()
     val context = LocalContext.current
+
+    fun selectTab(tab: Int, focusSearch: Boolean = false) {
+        requestDiscoverSearch = focusSearch
+        activeTab = tab
+    }
 
     Box(
         modifier = Modifier
@@ -140,7 +150,7 @@ fun BingeDashboardScreen(
                             containerColor = Color.Transparent
                         ),
                         actions = {
-                            IconButton(onClick = { activeTab = 2 }) {
+                            IconButton(onClick = { selectTab(2) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Settings,
                                     contentDescription = "Settings",
@@ -193,16 +203,32 @@ fun BingeDashboardScreen(
                             Triple(2, Icons.Rounded.Settings, "Settings")
                         )
                         navItems.forEach { (tabIndex, icon, label) ->
+                            val selected = activeTab == tabIndex
                             ExpressivePillNavItem(
-                                selected = activeTab == tabIndex,
+                                modifier = if (selected && !hideNavLabels) {
+                                    Modifier.weight(1f, fill = false)
+                                } else {
+                                    Modifier.width(48.dp)
+                                },
+                                selected = selected,
                                 icon = icon,
                                 label = label,
                                 hideNavLabels = hideNavLabels,
                                 activeContainerColor = activePillColor,
                                 activeContentColor = activeContentColor,
                                 inactiveContentColor = inactiveContentColor,
-                                onClick = { activeTab = tabIndex }
+                                onClick = { selectTab(tabIndex) }
                             )
+                            if (tabIndex == 0) {
+                                IconButton(onClick = { selectTab(0, focusSearch = true) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = "Search Discover",
+                                        tint = inactiveContentColor,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -708,6 +734,7 @@ fun BingeDashboardScreen(
                 when (discoveryState) {
                     DiscoveryState.RESTORING -> return@AnimatedContent
                     DiscoveryState.NEEDS_KEY, DiscoveryState.INVALID_KEY -> {
+                        LaunchedEffect(requestDiscoverSearch) { requestDiscoverSearch = false }
                         DiscoverySetup(
                             invalidKey = discoveryState == DiscoveryState.INVALID_KEY,
                             onSave = viewModel::saveApiKey
@@ -735,7 +762,8 @@ fun BingeDashboardScreen(
                 val isSearching by viewModel.isSearching.collectAsState()
  
                 val discoveryScrollState = rememberScrollState()
-                val discoveryScope = rememberCoroutineScope()
+                val searchFocus = remember { FocusRequester() }
+                val keyboard = LocalSoftwareKeyboardController.current
                 val genreSectionOffsets = remember { mutableStateMapOf<String, Int>() }
                 val discoveryGenres = remember {
                     listOf(
@@ -799,6 +827,17 @@ fun BingeDashboardScreen(
                     }
                 }
 
+                // Run after Discover enters AnimatedContent and its input is attached.
+                if (requestDiscoverSearch && activeTab == 0) {
+                    LaunchedEffect(Unit) {
+                        pendingGenreScrollKey = null
+                        discoveryScrollState.scrollTo(0)
+                        searchFocus.requestFocus()
+                        keyboard?.show()
+                        requestDiscoverSearch = false
+                    }
+                }
+
                 LaunchedEffect(pendingGenreScrollKey, visibleGenreCount) {
                     val key = pendingGenreScrollKey ?: return@LaunchedEffect
                     val offset = snapshotFlow { genreSectionOffsets[key] }
@@ -818,6 +857,7 @@ fun BingeDashboardScreen(
                     TitleSearchField(
                         query = searchQuery,
                         onQueryChange = viewModel::onSearchQueryChanged,
+                        modifier = Modifier.focusRequester(searchFocus),
                         placeholder = if (searchingLibrary) "Search your library" else "Search movies or series",
                         selectedFilter = searchFilter,
                         onFilterClick = viewModel::toggleSearchFilter
@@ -1399,7 +1439,7 @@ fun BingeDashboardScreen(
             } else if (tab == 2) {
                 SettingsScreen(
                     viewModel = viewModel,
-                    onNavigateBack = { activeTab = 0 },
+                    onNavigateBack = { selectTab(0) },
                     onNavigateToThemeAppearance = onNavigateToThemeAppearance
                 )
             } else if (tab == 3) {
@@ -2358,6 +2398,7 @@ fun PullToViewAllItem(
 
 @Composable
 fun ExpressivePillNavItem(
+    modifier: Modifier,
     selected: Boolean,
     icon: ImageVector,
     label: String,
@@ -2381,16 +2422,26 @@ fun ExpressivePillNavItem(
         label = "pillContentColor"
     )
 
-    Box(
-        modifier = Modifier
+    BoxWithConstraints(
+        modifier = modifier
             .height(52.dp)
-            .widthIn(min = 56.dp)
+            .widthIn(min = 48.dp)
             .clip(CircleShape)
             .background(containerColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (selected && !hideNavLabels) 16.dp else 12.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
+        val labelStyle = LocalTextStyle.current.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            letterSpacing = 0.1.sp
+        )
+        val showLabel = if (selected && !hideNavLabels) {
+            val textWidth = rememberTextMeasurer().measure(label, labelStyle, softWrap = false).size.width
+            val iconAndGap = with(LocalDensity.current) { 22.dp.roundToPx() + 8.dp.roundToPx() }
+            textWidth + iconAndGap <= constraints.maxWidth
+        } else false
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
@@ -2402,7 +2453,7 @@ fun ExpressivePillNavItem(
                 modifier = Modifier.size(22.dp)
             )
             androidx.compose.animation.AnimatedVisibility(
-                visible = selected && !hideNavLabels,
+                visible = showLabel,
                 enter = androidx.compose.animation.expandHorizontally(
                     animationSpec = androidx.compose.animation.core.spring(
                         dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
@@ -2420,9 +2471,7 @@ fun ExpressivePillNavItem(
                     Text(
                         text = label,
                         color = contentColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.1.sp,
+                        style = labelStyle,
                         maxLines = 1
                     )
                 }
