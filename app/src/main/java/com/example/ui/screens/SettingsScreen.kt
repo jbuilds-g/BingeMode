@@ -31,11 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbuilds.bingemode.BuildConfig
@@ -53,13 +55,14 @@ enum class SettingsPage(val route: String) {
 fun SettingsScreen(
     viewModel: BingeViewModel,
     onNavigateBack: () -> Unit,
-    onOpenPage: (SettingsPage) -> Unit
+    onOpenPage: (SettingsPage) -> Unit,
+    bottomOverlayPadding: Dp? = null
 ) {
     val use24HourClock by viewModel.use24HourClock.collectAsStateWithLifecycle()
     val sequentialAutoFill by viewModel.sequentialAutoFill.collectAsStateWithLifecycle()
     val apiKey by viewModel.tmdbApiKey.collectAsStateWithLifecycle()
 
-    SettingsPageScaffold("Settings", onNavigateBack) {
+    SettingsPageScaffold("Settings", onNavigateBack, bottomOverlayPadding = bottomOverlayPadding) {
         SettingsGroup("Preferences") {
             SettingsLink(
                 title = "Theme & appearance",
@@ -200,6 +203,7 @@ internal fun SettingsPageScaffold(
     title: String,
     onNavigateBack: () -> Unit,
     snackbarHost: @Composable () -> Unit = {},
+    bottomOverlayPadding: Dp? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Scaffold(
@@ -217,11 +221,21 @@ internal fun SettingsPageScaffold(
             )
         }
     ) { padding ->
+        val viewportPadding = if (bottomOverlayPadding == null) {
+            padding
+        } else {
+            val layoutDirection = LocalLayoutDirection.current
+            PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection),
+                top = padding.calculateTopPadding(),
+                end = padding.calculateEndPadding(layoutDirection)
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
+                .padding(viewportPadding)
+                .consumeWindowInsets(viewportPadding)
                 .imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -230,7 +244,8 @@ internal fun SettingsPageScaffold(
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(bottom = bottomOverlayPadding ?: 0.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 content = content
             )

@@ -9,6 +9,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -58,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +118,7 @@ fun BingeDashboardScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().screenBackground()) {
         val useRail = maxWidth >= 840.dp && maxHeight >= 480.dp
+        val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val showToolbarSearch = maxWidth >= 300.dp
         val railWidth = 96.dp
         val destinations = listOf(
@@ -189,7 +194,7 @@ fun BingeDashboardScreen(
                 }
             },
         bottomBar = {
-            if (!useRail) Row(
+            if (!useRail && !keyboardVisible) Row(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -217,72 +222,93 @@ fun BingeDashboardScreen(
                     val showLabel = !hideNavLabels && with(LocalDensity.current) {
                         labelWidth <= (maxWidth - chromeWidth).roundToPx()
                     }
-                    HorizontalFloatingToolbar(
-                        expanded = true,
-                        contentPadding = PaddingValues(horizontal = toolbarPadding, vertical = 4.dp),
-                        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                            toolbarContainerColor = colors.surfaceContainer,
-                            fabContainerColor = colors.primaryContainer,
-                            fabContentColor = colors.onPrimaryContainer
-                        ),
-                        floatingActionButton = {
-                            FloatingToolbarDefaults.StandardFloatingActionButton(
-                                onClick = onNavigateToAddShow,
-                                containerColor = colors.primaryContainer,
-                                contentColor = colors.onPrimaryContainer,
-                                modifier = Modifier.elementBorder(FloatingActionButtonDefaults.shape)
+                    val toolbarShape = FloatingToolbarDefaults.ContainerShape
+                    val toolbarMaxWidth = (maxWidth - fabWidth - fabGap).coerceAtLeast(0.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(fabGap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalFloatingToolbar(
+                            expanded = true,
+                            modifier = Modifier
+                                .widthIn(max = toolbarMaxWidth)
+                                .border(1.dp, colors.outline.copy(alpha = 0.65f), toolbarShape),
+                            shape = toolbarShape,
+                            contentPadding = PaddingValues(horizontal = toolbarPadding, vertical = 4.dp),
+                            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                                toolbarContainerColor = colors.surfaceContainer
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "Add Show")
+                                actions.forEach { (tab, icon, label) ->
+                                    if (activeTab == tab && showLabel) {
+                                        FilledTonalButton(
+                                            onClick = { selectTab(tab) },
+                                            contentPadding = PaddingValues(horizontal = buttonPadding, vertical = 10.dp),
+                                            modifier = Modifier.semantics {
+                                                role = Role.Tab
+                                                selected = true
+                                            }
+                                        ) {
+                                            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                                            Spacer(Modifier.width(labelGap))
+                                            Text(label, style = labelStyle, maxLines = 1)
+                                        }
+                                    } else if (tab == -1) {
+                                        IconButton(
+                                            onClick = { selectTab(0, focusSearch = true) },
+                                            modifier = Modifier.width(iconTarget)
+                                        ) {
+                                            Icon(icon, contentDescription = label)
+                                        }
+                                    } else {
+                                        FilledTonalIconToggleButton(
+                                            checked = activeTab == tab,
+                                            onCheckedChange = { selectTab(tab) },
+                                            modifier = Modifier.width(iconTarget).semantics {
+                                                role = Role.Tab
+                                                selected = activeTab == tab
+                                            },
+                                            colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                                containerColor = Color.Transparent
+                                            )
+                                        ) {
+                                            Icon(icon, contentDescription = label)
+                                        }
+                                    }
+                                }
                             }
                         }
-                    ) {
-                        actions.forEach { (tab, icon, label) ->
-                            if (activeTab == tab && showLabel) {
-                                FilledTonalButton(
-                                    onClick = { selectTab(tab) },
-                                    contentPadding = PaddingValues(horizontal = buttonPadding, vertical = 10.dp),
-                                    modifier = Modifier.semantics {
-                                        role = Role.Tab
-                                        selected = true
-                                    }
-                                ) {
-                                    Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                                    Spacer(Modifier.width(labelGap))
-                                    Text(label, style = labelStyle, maxLines = 1)
-                                }
-                            } else if (tab == -1) {
-                                IconButton(
-                                    onClick = { selectTab(0, focusSearch = true) },
-                                    modifier = Modifier.width(iconTarget)
-                                ) {
-                                    Icon(icon, contentDescription = label)
-                                }
-                            } else {
-                                FilledTonalIconToggleButton(
-                                    checked = activeTab == tab,
-                                    onCheckedChange = { selectTab(tab) },
-                                    modifier = Modifier.width(iconTarget).semantics {
-                                        role = Role.Tab
-                                        selected = activeTab == tab
-                                    },
-                                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                                        containerColor = Color.Transparent
-                                    )
-                                ) {
-                                    Icon(icon, contentDescription = label)
-                                }
-                            }
+                        FloatingToolbarDefaults.StandardFloatingActionButton(
+                            onClick = onNavigateToAddShow,
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer,
+                            modifier = Modifier.size(fabWidth)
+                                .elementBorder(FloatingActionButtonDefaults.shape)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Add Show")
                         }
                     }
                 }
             }
         },
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val viewportPadding = PaddingValues(
+            start = innerPadding.calculateStartPadding(layoutDirection),
+            top = innerPadding.calculateTopPadding(),
+            end = innerPadding.calculateEndPadding(layoutDirection)
+        )
+        // Apply the measured toolbar clearance inside each scrollable viewport.
+        val bottomContentPadding = if (keyboardVisible) 0.dp else innerPadding.calculateBottomPadding()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+                .padding(viewportPadding)
+                .consumeWindowInsets(viewportPadding)
                 .imePadding()
         ) {
         androidx.compose.animation.AnimatedContent(
@@ -327,7 +353,8 @@ fun BingeDashboardScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(24.dp),
+                                .padding(24.dp)
+                                .padding(bottom = bottomContentPadding),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -622,7 +649,7 @@ fun BingeDashboardScreen(
                         if (libraryFilter == "all" && libraryQuery.isBlank()) {
                             androidx.compose.foundation.lazy.LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 80.dp),
+                                contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 item {
@@ -764,6 +791,7 @@ fun BingeDashboardScreen(
                             }
                             LibraryGrid(
                                 titles = visibleTitles,
+                                bottomContentPadding = bottomContentPadding,
                                 emptyMessage = when {
                                     libraryQuery.isNotBlank() -> "No matching titles in this section."
                                     libraryFilter == "tv" -> "No tracked TV shows."
@@ -789,6 +817,7 @@ fun BingeDashboardScreen(
                         LaunchedEffect(requestDiscoverSearch) { requestDiscoverSearch = false }
                         DiscoverySetup(
                             invalidKey = discoveryState == DiscoveryState.INVALID_KEY,
+                            bottomContentPadding = bottomContentPadding,
                             onSave = viewModel::saveApiKey
                         )
                         return@AnimatedContent
@@ -811,6 +840,7 @@ fun BingeDashboardScreen(
                     searchMatches(searchFilter, searchQuery, catalogResults, shows)
                 }
                 val searchingLibrary = searchFilter == SearchFilter.LIBRARY
+                val showLibraryResults = searchingLibrary && searchQuery.isNotBlank()
                 val isSearching by viewModel.isSearching.collectAsState()
                 val searchFailed by viewModel.searchFailed.collectAsState()
  
@@ -903,8 +933,11 @@ fun BingeDashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (searchingLibrary) Modifier else Modifier.verticalScroll(discoveryScrollState))
-                        .padding(bottom = 32.dp),
+                        .then(
+                            if (showLibraryResults) Modifier
+                            else Modifier.verticalScroll(discoveryScrollState)
+                                .padding(bottom = bottomContentPadding + 32.dp)
+                        ),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     TitleSearchField(
@@ -920,6 +953,7 @@ fun BingeDashboardScreen(
                         if (searchingLibrary) {
                             LibraryGrid(
                                 titles = searchResults,
+                                bottomContentPadding = bottomContentPadding,
                                 emptyMessage = "No matching titles in your library.",
                                 onOpen = onNavigateToChecklist,
                                 onDelete = { showDeleteConfirmDialogForId = it }
@@ -1467,7 +1501,8 @@ fun BingeDashboardScreen(
                 SettingsScreen(
                     viewModel = viewModel,
                     onNavigateBack = { selectTab(0) },
-                    onOpenPage = onOpenSettingsPage
+                    onOpenPage = onOpenSettingsPage,
+                    bottomOverlayPadding = bottomContentPadding
                 )
             } else if (tab == 3) {
                 // DEDICATED MATERIAL 3 EXPRESSIVE SEARCH EXPERIENCE
@@ -1590,7 +1625,7 @@ fun BingeDashboardScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 150.dp),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 100.dp),
+                            contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
@@ -1622,7 +1657,7 @@ fun BingeDashboardScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 150.dp),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 100.dp),
+                            contentPadding = PaddingValues(bottom = bottomContentPadding + 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
@@ -1843,12 +1878,16 @@ fun DiscoveryCard(
 @Composable
 private fun LibraryGrid(
     titles: List<Show>,
+    bottomContentPadding: Dp,
     emptyMessage: String,
     onOpen: (Int) -> Unit,
     onDelete: (Int) -> Unit
 ) {
     if (titles.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().padding(bottom = bottomContentPadding),
+            contentAlignment = Alignment.Center
+        ) {
             Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -1856,7 +1895,7 @@ private fun LibraryGrid(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 156.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = bottomContentPadding + 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

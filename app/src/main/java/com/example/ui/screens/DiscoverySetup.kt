@@ -15,10 +15,15 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun DiscoverySetup(invalidKey: Boolean, onSave: (String) -> Unit) {
+internal fun DiscoverySetup(
+    invalidKey: Boolean,
+    bottomContentPadding: Dp,
+    onSave: (String) -> Unit
+) {
     val input = remember { TextFieldState() }
     var showAddress by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -31,7 +36,11 @@ internal fun DiscoverySetup(invalidKey: Boolean, onSave: (String) -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp)
+            .padding(bottom = bottomContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
     ) {
