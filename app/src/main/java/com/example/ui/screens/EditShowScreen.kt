@@ -93,7 +93,7 @@ fun EditShowScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                         .padding(horizontal = 16.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .imePadding().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
@@ -109,11 +109,11 @@ fun EditShowScreen(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = MaterialTheme.shapes.largeIncreased,
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .elementBorder(RoundedCornerShape(24.dp))
+                            .elementBorder(MaterialTheme.shapes.largeIncreased)
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
@@ -124,7 +124,7 @@ fun EditShowScreen(
                                 onValueChange = { title = it },
                                 label = { Text("Show / Movie Title") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
@@ -296,7 +296,6 @@ fun EditShowScreen(
                                 onNavigateBack()
                             }
                         },
-                        shape = RoundedCornerShape(100.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -304,7 +303,7 @@ fun EditShowScreen(
                         enabled = title.isNotBlank(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
@@ -314,8 +313,7 @@ fun EditShowScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Save Changes",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }

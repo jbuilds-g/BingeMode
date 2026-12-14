@@ -6,20 +6,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,7 +38,8 @@ import kotlinx.coroutines.launch
 fun SectionGridScreen(
     sectionId: String,
     viewModel: BingeViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToArtworkGallery: (Show) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -70,68 +65,70 @@ fun SectionGridScreen(
         }
     }
     
-    // Local list state for paginated/infinite scrolling
-    var itemsList by remember { mutableStateOf<List<Show>>(emptyList()) }
-    var currentPage by remember { mutableIntStateOf(1) }
-    var isLoadingInitial by remember { mutableStateOf(true) }
-    var isLoadingMore by remember { mutableStateOf(false) }
-    var hasCompletedAllPages by remember { mutableStateOf(false) }
-    
-    var selectedItem by remember { mutableStateOf<Show?>(null) }
-    
-    // Fetch initial list items
-    LaunchedEffect(sectionId) {
+    var itemsList by remember(sectionId) { mutableStateOf<List<Show>>(emptyList()) }
+    var currentPage by remember(sectionId) { mutableIntStateOf(1) }
+    var isLoadingInitial by remember(sectionId) { mutableStateOf(true) }
+    var isLoadingMore by remember(sectionId) { mutableStateOf(false) }
+    var hasCompletedAllPages by remember(sectionId) { mutableStateOf(false) }
+    var initialFailed by remember(sectionId) { mutableStateOf(false) }
+    var pageFailed by remember(sectionId) { mutableStateOf(false) }
+    var initialAttempt by remember(sectionId) { mutableIntStateOf(0) }
+    var pageAttempt by remember(sectionId) { mutableIntStateOf(0) }
+    var selectedItem by remember(sectionId) { mutableStateOf<Show?>(null) }
+
+    LaunchedEffect(sectionId, initialAttempt) {
         isLoadingInitial = true
+        initialFailed = false
         val results = viewModel.fetchSectionPage(sectionId, 1)
-        itemsList = results.distinctBy { "${if (it.status == "Movie" || it.mediaType == "movie") "movie" else "tv"}:${it.tmdbId ?: it.id}" }
+        initialFailed = results == null
+        itemsList = results.orEmpty().distinctBy { it.sectionItemKey() }
         isLoadingInitial = false
     }
-    
-    // Monitor scroll for infinite loading trigger
+
     val gridState = rememberLazyGridState()
-    val shouldTriggerLoading = remember {
+    val nearEnd by remember {
         derivedStateOf {
-            val totalCount = gridState.layoutInfo.totalItemsCount
-            val lastVisibleItem = gridState.layoutInfo.visibleItemsInfo.lastOrNull()
-            if (lastVisibleItem == null || totalCount == 0) {
-                false
-            } else {
-                lastVisibleItem.index >= totalCount - 2
-            }
+            val info = gridState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index
+            lastVisible != null && lastVisible >= itemsList.size - 3
         }
     }
-    
-    LaunchedEffect(shouldTriggerLoading.value) {
-        if (shouldTriggerLoading.value && !isLoadingInitial && !isLoadingMore && !hasCompletedAllPages) {
-            scope.launch {
-                isLoadingMore = true
+
+    LaunchedEffect(sectionId, nearEnd, currentPage, isLoadingInitial, pageAttempt) {
+        if (!nearEnd || isLoadingInitial || isLoadingMore || initialFailed || pageFailed ||
+            hasCompletedAllPages || itemsList.isEmpty()
+        ) return@LaunchedEffect
+
+        isLoadingMore = true
+        scope.launch {
+            try {
                 val nextPage = currentPage + 1
                 val results = viewModel.fetchSectionPage(sectionId, nextPage)
-                if (results.isEmpty()) {
-                    hasCompletedAllPages = true
-                } else {
-                    itemsList = (itemsList + results).distinctBy { "${it.mediaType}:${it.tmdbId ?: it.id}" }
-                    currentPage = nextPage
+                when {
+                    results == null -> pageFailed = true
+                    results.isEmpty() -> hasCompletedAllPages = true
+                    else -> {
+                        val updated = (itemsList + results).distinctBy { it.sectionItemKey() }
+                        hasCompletedAllPages = updated.size == itemsList.size
+                        itemsList = updated
+                        currentPage = nextPage
+                    }
                 }
+            } finally {
                 isLoadingMore = false
             }
         }
     }
-    
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .screenBackground()
-    ) {
+
     Scaffold(
+        modifier = Modifier.fillMaxSize().screenBackground(),
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = sectionTitle,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 },
@@ -150,31 +147,42 @@ fun SectionGridScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
             if (isLoadingInitial) {
                 GridSkeleton(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            } else if (initialFailed) {
+                MediaStatus("Couldn’t load this section.", onRetry = { initialAttempt++ })
+            } else if (itemsList.isEmpty()) {
+                MediaStatus("No titles are available in this section.")
             } else {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Fixed(2),
+                    columns = if (maxWidth < 480.dp) GridCells.Fixed(2) else GridCells.Adaptive(160.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    itemsIndexed(itemsList, key = { _, item -> "${if (item.status == "Movie" || item.mediaType == "movie") "movie" else "tv"}:${item.tmdbId ?: item.id}" }) { index, item ->
+                    items(itemsList, key = { it.sectionItemKey() }) { item ->
                         GridDiscoveryCard(item = item, showRegionalMovieDate = sectionId == "coming_soon") {
                             selectedItem = item
                         }
                     }
                     
                     if (isLoadingMore) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                             GridSkeleton(rows = 1)
+                        }
+                    } else if (pageFailed) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            MediaStatus("Couldn’t load more titles.", onRetry = {
+                                pageFailed = false
+                                pageAttempt++
+                            })
                         }
                     }
                 }
@@ -182,241 +190,22 @@ fun SectionGridScreen(
         }
     }
     
-    // Bottom Sheet Detail Selection
-    if (selectedItem != null) {
-        val item = selectedItem!!
-        var detailState by remember { mutableStateOf<com.jbuilds.bingemode.data.repository.DiscoveryDetail?>(null) }
-        var isDetailLoading by remember { mutableStateOf(true) }
-
-        LaunchedEffect(selectedItem) {
-            isDetailLoading = true
-            detailState = null
-            viewModel.fetchDiscoveryDetail(
-                tmdbId = item.tmdbId ?: 0,
-                isMovie = item.isMovie()
-            ) { detail ->
-                detailState = detail
-                isDetailLoading = false
+    selectedItem?.let { item ->
+        MediaDetailsSheet(
+            item = item,
+            viewModel = viewModel,
+            onDismiss = { selectedItem = null },
+            onTrack = {
+                viewModel.trackDiscoveredShow(item, context)
+                selectedItem = null
+            },
+            onOpenArtwork = {
+                selectedItem = null
+                onNavigateToArtworkGallery(item)
             }
-        }
-
-        ModalBottomSheet(
-            onDismissRequest = { selectedItem = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 40.dp, top = 8.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (isDetailLoading) {
-                    DetailSkeleton()
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(110.dp)
-                                .aspectRatio(0.68f)
-                                .elementBorder(MaterialTheme.shapes.medium)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            val posterUrl = detailState?.poster ?: item.poster
-                            if (posterUrl != null) {
-                                MediaImage(
-                                    model = posterUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    enableViewer = true,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = detailState?.title ?: item.title,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 20.sp,
-                                lineHeight = 24.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            
-                            val isMovie = item.isMovie()
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(MaterialTheme.shapes.extraSmall)
-                                        .background(
-                                            if (isMovie) MaterialTheme.colorScheme.tertiaryContainer 
-                                            else MaterialTheme.colorScheme.secondaryContainer
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (isMovie) "MOVIE" else "TV SERIES",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isMovie) MaterialTheme.colorScheme.onTertiaryContainer 
-                                                else MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-
-                                val extraMeta = detailState?.dateOrSeason
-                                if (!extraMeta.isNullOrBlank()) {
-                                    Text(
-                                        text = extraMeta,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                                val ratingVal = detailState?.rating ?: item.rating
-                                  Text(
-                                    text = if (ratingVal > 0.0) String.format("%.1f", ratingVal) else "N/A",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "/10",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            val runtimeInfo = detailState?.runtimeOrEpisodes
-                            if (!runtimeInfo.isNullOrBlank()) {
-                                Text(
-                                    text = runtimeInfo,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    val genresList = detailState?.genres ?: emptyList()
-                    if (genresList.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Genres",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(genresList) { genre ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(MaterialTheme.shapes.extraSmall)
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            text = genre,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Synopsis",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        
-                        val overviewText = detailState?.overview?.ifBlank { null } ?: "No synopsis has been provided by TMDb for this title yet. Add it to your offline watch queue to log your watching progress!"
-                        
-                        Text(
-                            text = overviewText,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (!item.isMovie() || (detailState != null && item.canTrack(detailState?.dateOrSeason))) Button(
-                        onClick = {
-                            viewModel.trackDiscoveredShow(item, context)
-                            selectedItem = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Track in BingeMode",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                }
-            }
-        }
+        )
     }
-}
+
 }
 
 @Composable
@@ -534,3 +323,5 @@ fun GridDiscoveryCard(
         }
     }
 }
+
+private fun Show.sectionItemKey(): String = "${if (isMovie()) "movie" else "tv"}:${tmdbId ?: id}"

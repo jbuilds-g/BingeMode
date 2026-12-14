@@ -1,6 +1,6 @@
 package com.jbuilds.bingemode.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -17,9 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jbuilds.bingemode.ui.components.MediaImage
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 
@@ -37,14 +34,21 @@ fun ArtworkGalleryScreen(
     }
     var isLoading by remember(tmdbId, isMovie) { mutableStateOf(true) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
+    var failed by remember(tmdbId, isMovie) { mutableStateOf(false) }
+    var attempt by remember(tmdbId, isMovie) { mutableIntStateOf(0) }
 
-    LaunchedEffect(tmdbId, isMovie) {
+    LaunchedEffect(tmdbId, isMovie, attempt) {
         isLoading = true
-        artwork = null
-        viewModel.fetchArtwork(tmdbId, isMovie) { result ->
-            artwork = result
-            isLoading = false
+        failed = false
+        try {
+            artwork = viewModel.fetchArtwork(tmdbId, isMovie)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
         }
+        isLoading = false
     }
 
     val categories = artwork?.let {
@@ -53,7 +57,7 @@ fun ArtworkGalleryScreen(
             "Backdrops" to it.backdrops,
             "Logos" to it.logos,
             "Photos & Media" to it.stills
-        ).filter { entry -> entry.second.isNotEmpty() }
+        ).filter { it.second.isNotEmpty() }.map { (category, images) -> category to images.distinct() }
     }.orEmpty()
 
     Scaffold(
@@ -64,17 +68,17 @@ fun ArtworkGalleryScreen(
                     Column {
                         Text(
                             text = selectedCategory ?: "Photos & Artwork",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            style = MaterialTheme.typography.titleLarge
                         )
                         Text(
                             text = title,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = {
                         if (selectedCategory != null) selectedCategory = null else onNavigateBack()
@@ -92,11 +96,8 @@ fun ArtworkGalleryScreen(
         ) {
             when {
                 isLoading -> FeedSkeleton(artwork = true)
-                categories.isEmpty() -> Text(
-                    text = "No additional TMDB artwork available.",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                failed -> MediaStatus("Couldn’t load artwork.", onRetry = { attempt++ })
+                categories.isEmpty() -> MediaStatus("No additional artwork is available.")
                 selectedCategory != null -> {
                     val images = categories.firstOrNull { it.first == selectedCategory }?.second.orEmpty()
                     LazyVerticalGrid(
@@ -106,21 +107,20 @@ fun ArtworkGalleryScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        itemsIndexed(images.distinct(), key = { _, imageUrl -> imageUrl }) { index, imageUrl ->
-                            val collection = images.distinct()
+                        itemsIndexed(images, key = { _, imageUrl -> imageUrl }) { index, imageUrl ->
                             MediaImage(
                                 model = imageUrl,
                                 contentDescription = "$selectedCategory for $title",
                                 contentScale = ContentScale.Crop,
                                 enableViewer = true,
-                                viewerImages = collection,
+                                viewerImages = images,
                                 viewerIndex = index,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(
                                         if (selectedCategory == "Backdrops" || selectedCategory == "Photos & Media") 1.6f else 0.72f
                                     )
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(MaterialTheme.shapes.small)
                             )
                         }
                     }
@@ -140,7 +140,7 @@ fun ArtworkGalleryScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(category, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                    Text(category, style = MaterialTheme.typography.titleMedium)
                                     TextButton(onClick = { selectedCategory = category }) {
                                         Text("View All")
                                     }
@@ -149,21 +149,20 @@ fun ArtworkGalleryScreen(
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    itemsIndexed(images.take(8), key = { _, imageUrl -> imageUrl }) { _, imageUrl ->
-                                        val collection = images.distinct()
+                                    itemsIndexed(images.take(8), key = { _, imageUrl -> imageUrl }) { index, imageUrl ->
                                         MediaImage(
                                             model = imageUrl,
                                             contentDescription = "$category for $title",
                                             contentScale = ContentScale.Crop,
                                             enableViewer = true,
-                                            viewerImages = collection,
-                                            viewerIndex = collection.indexOf(imageUrl).coerceAtLeast(0),
+                                            viewerImages = images,
+                                            viewerIndex = index,
                                             modifier = Modifier
                                                 .width(124.dp)
                                                 .aspectRatio(
                                                     if (category == "Backdrops" || category == "Photos & Media") 1.6f else 0.72f
                                                 )
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                         )
                                     }
                                 }

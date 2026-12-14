@@ -89,7 +89,7 @@ private val DarkCinemaColorScheme = darkColorScheme(
 )
 
 private val LightCinemaColorScheme = lightColorScheme(
-    primary = Color(0xFFD84315),
+    primary = Color(0xFFBF3713),
     secondary = Color(0xFF6D4C41),
     tertiary = Color(0xFFFF8F00),
     background = Color(0xFFFAF2ED),
@@ -127,9 +127,9 @@ private val DarkCyberpunkColorScheme = darkColorScheme(
     background = Color(0xFF0B0714), // Midnight space
     surface = Color(0xFF141021),
     surfaceVariant = Color(0xFF211933),
-    onPrimary = Color.White,
+    onPrimary = Color.Black,
     onSecondary = Color.Black,
-    onTertiary = Color.White,
+    onTertiary = Color.Black,
     onBackground = Color(0xFFECE6F4),
     onSurface = Color(0xFFECE6F4),
     onSurfaceVariant = Color(0xFFD2CADC),
@@ -151,7 +151,7 @@ private val DarkCyberpunkColorScheme = darkColorScheme(
 )
 
 private val LightCyberpunkColorScheme = lightColorScheme(
-    primary = Color(0xFFFF007F),
+    primary = Color(0xFFB90057),
     secondary = Color(0xFF00838F),
     tertiary = Color(0xFF8E24AA),
     background = Color(0xFFFCEDF3),
@@ -191,7 +191,7 @@ private val DarkSunsetColorScheme = darkColorScheme(
     surfaceVariant = Color(0xFF33221E),
     onPrimary = Color.Black,
     onSecondary = Color.Black,
-    onTertiary = Color.White,
+    onTertiary = Color.Black,
     onBackground = Color(0xFFF4ECE9),
     onSurface = Color(0xFFF4ECE9),
     onSurfaceVariant = Color(0xFFDAC6C0),
@@ -213,9 +213,9 @@ private val DarkSunsetColorScheme = darkColorScheme(
 )
 
 private val LightSunsetColorScheme = lightColorScheme(
-    primary = Color(0xFFE64A19),
+    primary = Color(0xFFAD350D),
     secondary = Color(0xFFFFA000),
-    tertiary = Color(0xFFD84315),
+    tertiary = Color(0xFFB53813),
     background = Color(0xFFFFF7F4),
     surface = Color.White,
     surfaceVariant = Color(0xFFF9EAE5),
@@ -276,7 +276,7 @@ private val DarkForestColorScheme = darkColorScheme(
 
 private val LightForestColorScheme = lightColorScheme(
     primary = Color(0xFF2E7D32),
-    secondary = Color(0xFF558B2F),
+    secondary = Color(0xFF416D24),
     tertiary = Color(0xFF00796B),
     background = Color(0xFFF0F5F1),
     surface = Color.White,
@@ -338,7 +338,7 @@ private val DarkLavenderColorScheme = darkColorScheme(
 
 private val LightLavenderColorScheme = lightColorScheme(
     primary = Color(0xFF673AB7),
-    secondary = Color(0xFF0097A7),
+    secondary = Color(0xFF006F7D),
     tertiary = Color(0xFFD81B60),
     background = Color(0xFFF5F3FA),
     surface = Color.White,
@@ -368,13 +368,11 @@ private val LightLavenderColorScheme = lightColorScheme(
 )
 
 @Composable
-fun BingeModeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    themeMode: String = "adaptive",
-    isAmoled: Boolean = false,
-    elementBorders: Boolean = false,
-    content: @Composable () -> Unit,
-) {
+internal fun bingeColorScheme(
+    themeMode: String,
+    darkTheme: Boolean,
+    isAmoled: Boolean
+): ColorScheme {
     val context = LocalContext.current
     var colorScheme = when (themeMode) {
         "adaptive" -> {
@@ -420,14 +418,27 @@ fun BingeModeTheme(
         )
     }
 
+    return colorScheme
+}
+
+@Composable
+fun BingeModeTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: String = "adaptive",
+    isAmoled: Boolean = false,
+    elementBorders: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colors = bingeColorScheme(themeMode, darkTheme, isAmoled)
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = colors,
         motionScheme = MotionScheme.expressive(),
         shapes = BingeShapes,
         typography = Typography,
         content = {
             CompositionLocalProvider(
                 LocalElementBorders provides elementBorders,
+                LocalContentColor provides colors.onBackground,
                 content = content
             )
         }

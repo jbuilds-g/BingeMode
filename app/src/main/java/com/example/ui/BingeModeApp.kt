@@ -1,11 +1,18 @@
 package com.jbuilds.bingemode.ui
 
+import android.app.Activity
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.screens.AddShowScreen
 import com.jbuilds.bingemode.ui.screens.ArtworkGalleryScreen
 import com.jbuilds.bingemode.ui.screens.BingeDashboardScreen
@@ -31,6 +39,7 @@ fun BingeModeApp(
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
 ) {
     val context = LocalContext.current
+    val activity = context as? Activity
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val displayMode by viewModel.displayMode.collectAsStateWithLifecycle()
@@ -50,6 +59,15 @@ fun BingeModeApp(
         else -> isSystemDark
     }
 
+    SideEffect {
+        activity?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+
     BingeModeTheme(
         darkTheme = darkTheme,
         themeMode = themeMode,
@@ -57,7 +75,12 @@ fun BingeModeApp(
         elementBorders = elementBorders
     ) {
         val navController = rememberNavController()
-        val currentIntent = (context as? android.app.Activity)?.intent
+        val openArtwork: (Show) -> Unit = { item ->
+            val title = Uri.encode(item.title)
+            navController.navigate("artwork_gallery/${item.tmdbId ?: 0}/${item.isMovie()}?title=$title")
+        }
+        val motion = MaterialTheme.motionScheme
+        val currentIntent = activity?.intent
         val targetRoute = currentIntent?.getStringExtra("target_route")
 
         LaunchedEffect(targetRoute) {
@@ -72,18 +95,22 @@ fun BingeModeApp(
         NavHost(
             navController = navController,
             startDestination = "dashboard",
-            modifier = modifier,
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             enterTransition = {
-                slideInHorizontally(initialOffsetX = { 1000 }) + fadeIn()
+                slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { it / 8 } +
+                    fadeIn(animationSpec = motion.defaultEffectsSpec())
             },
             exitTransition = {
-                slideOutHorizontally(targetOffsetX = { -1000 }) + fadeOut()
+                slideOutHorizontally(animationSpec = motion.fastSpatialSpec()) { -it / 8 } +
+                    fadeOut(animationSpec = motion.fastEffectsSpec())
             },
             popEnterTransition = {
-                slideInHorizontally(initialOffsetX = { -1000 }) + fadeIn()
+                slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { -it / 8 } +
+                    fadeIn(animationSpec = motion.defaultEffectsSpec())
             },
             popExitTransition = {
-                slideOutHorizontally(targetOffsetX = { 1000 }) + fadeOut()
+                slideOutHorizontally(animationSpec = motion.fastSpatialSpec()) { it / 8 } +
+                    fadeOut(animationSpec = motion.fastEffectsSpec())
             }
         ) {
             composable("dashboard") {
@@ -94,9 +121,7 @@ fun BingeModeApp(
                     onNavigateToChecklist = { id -> navController.navigate("checklist/$id") },
                     onNavigateToSectionGrid = { sectionId -> navController.navigate("section_grid/$sectionId") },
                     onNavigateToThemeAppearance = { navController.navigate("theme_appearance") },
-                    onNavigateToArtworkGallery = { item ->
-                        navController.navigate("artwork_gallery/${item.tmdbId ?: 0}/${item.status == "Movie"}?title=${android.net.Uri.encode(item.title)}")
-                    }
+                    onNavigateToArtworkGallery = openArtwork
                 )
             }
             composable("add_show") {
@@ -152,7 +177,8 @@ fun BingeModeApp(
                 SectionGridScreen(
                     sectionId = sectionId,
                     viewModel = viewModel,
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToArtworkGallery = openArtwork
                 )
             }
         }

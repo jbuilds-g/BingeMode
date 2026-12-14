@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -110,12 +109,41 @@ fun BingeDashboardScreen(
         activeTab = tab
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .screenBackground()
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().screenBackground()) {
+        val useRail = maxWidth >= 840.dp && maxHeight >= 480.dp
+        val showToolbarSearch = maxWidth >= 300.dp
+        val railWidth = 96.dp
+        val destinations = listOf(
+            Triple(0, Icons.Rounded.Explore, "Discover"),
+            Triple(1, Icons.Rounded.VideoLibrary, "Library"),
+            Triple(2, Icons.Rounded.Settings, "Settings")
+        )
+        if (useRail) {
+            NavigationRail(
+                modifier = Modifier.fillMaxHeight().width(railWidth),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                header = {
+                    FloatingActionButton(
+                        onClick = onNavigateToAddShow,
+                        modifier = Modifier.elementBorder(FloatingActionButtonDefaults.shape)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Add Show")
+                    }
+                }
+            ) {
+                destinations.forEach { (tab, icon, label) ->
+                    NavigationRailItem(
+                        selected = activeTab == tab,
+                        onClick = { selectTab(tab) },
+                        icon = { Icon(icon, contentDescription = if (hideNavLabels) label else null) },
+                        label = if (hideNavLabels) null else { { Text(label, maxLines = 1) } }
+                    )
+                }
+            }
+        }
+
         Scaffold(
+            modifier = Modifier.padding(start = if (useRail) railWidth else 0.dp),
             containerColor = Color.Transparent,
             topBar = {
                 if (activeTab < 2) {
@@ -127,14 +155,12 @@ fun BingeDashboardScreen(
                             ) {
                                 androidx.compose.foundation.Image(
                                     painter = androidx.compose.ui.res.painterResource(id = com.jbuilds.bingemode.R.drawable.ic_app_logo),
-                                    contentDescription = "BingeMode Logo",
+                                    contentDescription = null,
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Text(
                                     text = "BingeMode",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 18.sp,
-                                    letterSpacing = 1.5.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                             }
@@ -143,7 +169,12 @@ fun BingeDashboardScreen(
                             containerColor = Color.Transparent
                         ),
                         actions = {
-                            IconButton(onClick = { selectTab(2) }) {
+                            if (useRail || !showToolbarSearch) {
+                                IconButton(onClick = { selectTab(0, focusSearch = true) }) {
+                                    Icon(Icons.Rounded.Search, contentDescription = "Search Discover")
+                                }
+                            }
+                            if (!useRail) IconButton(onClick = { selectTab(2) }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Settings,
                                     contentDescription = "Settings",
@@ -155,27 +186,37 @@ fun BingeDashboardScreen(
                 }
             },
         bottomBar = {
-            Row(
+            if (!useRail) Row(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
                 BoxWithConstraints {
                     val colors = MaterialTheme.colorScheme
                     val labelStyle = MaterialTheme.typography.labelLarge
-                    val tabLabel = when (activeTab) {
-                        0 -> "Discover"
-                        1 -> "Library"
-                        else -> "Settings"
-                    }
+                    val actions = if (showToolbarSearch) {
+                        destinations.toMutableList().apply {
+                            add(1, Triple(-1, Icons.Rounded.Search, "Search Discover"))
+                        }
+                    } else destinations
+                    val tabLabel = destinations.firstOrNull { it.first == activeTab }?.third.orEmpty()
+                    val iconTarget = 48.dp
+                    val buttonPadding = 12.dp
+                    val iconSize = 20.dp
+                    val labelGap = 4.dp
+                    val toolbarPadding = 4.dp
+                    val fabWidth = 56.dp
+                    val fabGap = 8.dp
+                    val chromeWidth = iconTarget * (actions.size - 1) + buttonPadding * 2 +
+                        iconSize + labelGap + toolbarPadding * 2 + fabWidth + fabGap
                     val labelWidth = rememberTextMeasurer().measure(tabLabel, labelStyle).size.width
-                    val labelSpace = maxWidth - 296.dp
                     val showLabel = !hideNavLabels && with(LocalDensity.current) {
-                        labelWidth <= labelSpace.roundToPx()
+                        labelWidth <= (maxWidth - chromeWidth).roundToPx()
                     }
                     HorizontalFloatingToolbar(
                         expanded = true,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = toolbarPadding, vertical = 4.dp),
                         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
                             toolbarContainerColor = colors.surfaceContainer,
                             fabContainerColor = colors.primaryContainer,
@@ -192,31 +233,35 @@ fun BingeDashboardScreen(
                             }
                         }
                     ) {
-                        val actions = listOf(
-                            Triple(0, Icons.Rounded.Explore, "Discover"),
-                            Triple(-1, Icons.Rounded.Search, "Search Discover"),
-                            Triple(1, Icons.Rounded.VideoLibrary, "Library"),
-                            Triple(2, Icons.Rounded.Settings, "Settings")
-                        )
                         actions.forEach { (tab, icon, label) ->
                             if (activeTab == tab && showLabel) {
                                 FilledTonalButton(
                                     onClick = { selectTab(tab) },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                    modifier = Modifier.semantics { selected = true }
+                                    contentPadding = PaddingValues(horizontal = buttonPadding, vertical = 10.dp),
+                                    modifier = Modifier.semantics {
+                                        role = Role.Tab
+                                        selected = true
+                                    }
                                 ) {
-                                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(4.dp))
+                                    Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                                    Spacer(Modifier.width(labelGap))
                                     Text(label, style = labelStyle, maxLines = 1)
                                 }
                             } else if (tab == -1) {
-                                IconButton(onClick = { selectTab(0, focusSearch = true) }) {
+                                IconButton(
+                                    onClick = { selectTab(0, focusSearch = true) },
+                                    modifier = Modifier.width(iconTarget)
+                                ) {
                                     Icon(icon, contentDescription = label)
                                 }
                             } else {
                                 FilledTonalIconToggleButton(
                                     checked = activeTab == tab,
                                     onCheckedChange = { selectTab(tab) },
+                                    modifier = Modifier.width(iconTarget).semantics {
+                                        role = Role.Tab
+                                        selected = activeTab == tab
+                                    },
                                     colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
                                         containerColor = Color.Transparent
                                     )
@@ -234,6 +279,8 @@ fun BingeDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
         ) {
         androidx.compose.animation.AnimatedContent(
             targetState = activeTab,
@@ -405,7 +452,7 @@ fun BingeDashboardScreen(
 
                                     IconButton(
                                         onClick = { isStatsExpanded = !isStatsExpanded },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isStatsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -484,16 +531,7 @@ fun BingeDashboardScreen(
                                                 Text("Series Completion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text("${(completionPercent * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                             }
-                                            LinearProgressIndicator(
-                                                progress = { completionPercent },
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(8.dp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                                strokeCap = StrokeCap.Round,
-                                                drawStopIndicator = {}
-                                            )
+                                            WatchProgress(completionPercent)
                                         }
                                     }
                                 }
@@ -749,6 +787,7 @@ fun BingeDashboardScreen(
                 }
                 val searchingLibrary = searchFilter == SearchFilter.LIBRARY
                 val isSearching by viewModel.isSearching.collectAsState()
+                val searchFailed by viewModel.searchFailed.collectAsState()
  
                 val discoveryScrollState = rememberScrollState()
                 val searchFocus = remember { FocusRequester() }
@@ -801,7 +840,7 @@ fun BingeDashboardScreen(
                                 genreLoadQueue.remove(key)
                                 var results = emptyList<Show>()
                                 for (attempt in 0..2) {
-                                    results = viewModel.fetchSectionPage("genre_${key}", 1)
+                                    results = viewModel.fetchSectionPage("genre_${key}", 1).orEmpty()
                                     if (results.isNotEmpty()) break
                                     if (attempt < 2) kotlinx.coroutines.delay(700L * (attempt + 1))
                                 }
@@ -862,36 +901,17 @@ fun BingeDashboardScreen(
                             )
                         } else if (isSearching) {
                             GridSkeleton(Modifier.padding(horizontal = 16.dp))
+                        } else if (searchFailed) {
+                            MediaStatus(
+                                "Couldn’t search TMDB.",
+                                supportingText = "Check your connection or API key.",
+                                onRetry = { viewModel.onSearchQueryChanged(searchQuery) }
+                            )
                         } else if (searchResults.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 40.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SearchOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(36.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "No results found for \"$searchQuery\"",
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "Try another title or check the spelling.",
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
+                            MediaStatus(
+                                "No results found for \"$searchQuery\"",
+                                supportingText = "Try another title or check the spelling."
+                            )
                         } else {
                             Text(
                                 text = "Search Results (${searchResults.size})",
@@ -940,13 +960,11 @@ fun BingeDashboardScreen(
                     } else if (discoveryState == DiscoveryState.LOADING) {
                         FeedSkeleton()
                     } else if (discoveryState == DiscoveryState.FAILED) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("Couldn’t load Discover. Check your connection and try again.", textAlign = TextAlign.Center)
-                            TextButton(onClick = viewModel::loadDiscoveryFeed) { Text("Retry") }
-                        }
+                        MediaStatus(
+                            "Couldn’t load Discover.",
+                            supportingText = "Check your connection and try again.",
+                            onRetry = viewModel::loadDiscoveryFeed
+                        )
                     } else {
                         // Spotlight Featured Banner
                         val featured = tvShows.firstOrNull() ?: movies.firstOrNull()
@@ -1431,6 +1449,7 @@ fun BingeDashboardScreen(
                 val searchQuery by viewModel.searchQuery.collectAsState()
                 val searchResults by viewModel.searchResults.collectAsState()
                 val isSearching by viewModel.isSearching.collectAsState()
+                val searchFailed by viewModel.searchFailed.collectAsState()
                 val trendingMovies by viewModel.trendingMovies.collectAsState()
                 val trendingTv by viewModel.trendingTvShows.collectAsState()
 
@@ -1501,6 +1520,8 @@ fun BingeDashboardScreen(
 
                     if (isSearching) {
                         GridSkeleton()
+                    } else if (searchFailed) {
+                        MediaStatus("Couldn’t search TMDB.", onRetry = { viewModel.onSearchQueryChanged(searchQuery) })
                     } else if (searchQuery.isNotBlank() && searchResults.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -1618,7 +1639,7 @@ fun BingeDashboardScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = Color.White
+                        contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
                     Text("Delete Tracked Show")
@@ -1632,265 +1653,20 @@ fun BingeDashboardScreen(
         )
     }
 
-    // Modal Details Bottom Sheet for Discovery items selection
-    if (selectedDiscoveryItem != null) {
-        val item = selectedDiscoveryItem!!
-        var detailState by remember { mutableStateOf<com.jbuilds.bingemode.data.repository.DiscoveryDetail?>(null) }
-        var isDetailLoading by remember { mutableStateOf(true) }
-        val detailHeaderAlpha by animateFloatAsState(
-            targetValue = if (isDetailLoading) 0f else 1f,
-            animationSpec = motion.defaultEffectsSpec(),
-            label = "discoveryDetailAlpha"
-        )
-        val detailHeaderProgress by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (isDetailLoading) 0f else 1f,
-            animationSpec = motion.defaultSpatialSpec(),
-            label = "discoveryDetailHeader"
-        )
-
-        LaunchedEffect(selectedDiscoveryItem) {
-            isDetailLoading = true
-            detailState = null
-            viewModel.fetchDiscoveryDetail(
-                tmdbId = item.tmdbId ?: 0,
-                isMovie = item.isMovie()
-            ) { detail ->
-                detailState = detail
-                isDetailLoading = false
+    selectedDiscoveryItem?.let { item ->
+        MediaDetailsSheet(
+            item = item,
+            viewModel = viewModel,
+            onDismiss = { selectedDiscoveryItem = null },
+            onTrack = {
+                viewModel.trackDiscoveredShow(item, context)
+                selectedDiscoveryItem = null
+            },
+            onOpenArtwork = {
+                selectedDiscoveryItem = null
+                onNavigateToArtworkGallery(item)
             }
-        }
-
-        ModalBottomSheet(
-            onDismissRequest = { selectedDiscoveryItem = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 40.dp, top = 8.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (isDetailLoading) {
-                    DetailSkeleton()
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                alpha = detailHeaderAlpha.coerceIn(0f, 1f)
-                                translationY = (1f - detailHeaderProgress) * 12.dp.toPx()
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(110.dp)
-                                .aspectRatio(0.68f)
-                                .elementBorder(MaterialTheme.shapes.medium)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            val posterUrl = detailState?.poster ?: item.poster?.replace("/w500/", "/original/")
-                            if (posterUrl != null) {
-                                MediaImage(
-                                    model = posterUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    enableViewer = true,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = detailState?.title ?: item.title,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 20.sp,
-                                lineHeight = 24.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            
-                            val isMovie = item.isMovie()
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(MaterialTheme.shapes.extraSmall)
-                                        .background(
-                                            if (isMovie) MaterialTheme.colorScheme.tertiaryContainer 
-                                            else MaterialTheme.colorScheme.secondaryContainer
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (isMovie) "MOVIE" else "TV SERIES",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isMovie) MaterialTheme.colorScheme.onTertiaryContainer 
-                                                else MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-
-                                val extraMeta = detailState?.dateOrSeason
-                                if (!extraMeta.isNullOrBlank()) {
-                                    Text(
-                                        text = extraMeta,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                                val ratingVal = detailState?.rating ?: item.rating
-                                Text(
-                                    text = if (ratingVal > 0.0) String.format(java.util.Locale.US, "%.1f", ratingVal) else "N/A",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "/10",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            val runtimeInfo = detailState?.runtimeOrEpisodes
-                            if (!runtimeInfo.isNullOrBlank()) {
-                                Text(
-                                    text = runtimeInfo,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    val genresList = detailState?.genres ?: emptyList()
-                    if (genresList.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Genres",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(genresList) { genre ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(MaterialTheme.shapes.extraSmall)
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            text = genre,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Synopsis",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        
-                        val overviewText = detailState?.overview?.ifBlank { null } ?: "No synopsis has been provided by TMDb for this title yet. Add it to your offline watch queue to log your watching progress!"
-                        
-                        Text(
-                            text = overviewText,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            selectedDiscoveryItem = null
-                            onNavigateToArtworkGallery(item)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text("Photos & Artwork")
-                    }
-
-                    if (!item.isMovie() || (detailState != null && item.canTrack(detailState?.dateOrSeason))) Button(
-                        onClick = {
-                            viewModel.trackDiscoveredShow(item, context)
-                            selectedDiscoveryItem = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Track in BingeMode",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                }
-            }
-        }
+        )
     }
 
     }
@@ -2250,19 +2026,11 @@ fun ShowGridCard(
                             text = if (isFinished) "Finished" else "${show.episode}/$totalEpisodes",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
+                            color = if (isFinished) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    LinearProgressIndicator(
-                        progress = { progressPercent },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    WatchProgress(progressPercent, height = 6.dp)
                 } else {
                     val isFinished = show.episode >= 1 // For movies default
                     val progressPercent = if (isFinished) 1f else 0f
@@ -2280,19 +2048,11 @@ fun ShowGridCard(
                             text = if (isFinished) "Watched" else "Tracking",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
+                            color = if (isFinished) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
-                    LinearProgressIndicator(
-                        progress = { progressPercent },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        color = if (isFinished) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    WatchProgress(progressPercent, height = 6.dp)
                 }
             }
         }

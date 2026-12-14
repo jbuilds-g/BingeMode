@@ -90,6 +90,9 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
 
+    private val _searchFailed = MutableStateFlow(false)
+    val searchFailed: StateFlow<Boolean> = _searchFailed.asStateFlow()
+
     private val _activeChecklistShow = MutableStateFlow<Show?>(null)
     val activeChecklistShow: StateFlow<Show?> = _activeChecklistShow.asStateFlow()
 
@@ -292,30 +295,11 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         }
     }
 
-    fun fetchArtwork(tmdbId: Int, isMovie: Boolean, onComplete: (ArtworkGallery) -> Unit) {
-        viewModelScope.launch {
-            try {
-                onComplete(repository.getArtwork(tmdbId, isMovie))
-            } catch (e: Exception) {
-                _toastMessage.value = "TMDB artwork couldn't be loaded."
-                onComplete(ArtworkGallery())
-            }
-        }
-    }
+    suspend fun fetchArtwork(tmdbId: Int, isMovie: Boolean): ArtworkGallery =
+        repository.getArtwork(tmdbId, isMovie)
 
-    fun fetchDiscoveryDetail(tmdbId: Int, isMovie: Boolean, onComplete: (com.jbuilds.bingemode.data.repository.DiscoveryDetail?) -> Unit) {
-        viewModelScope.launch {
-            val detail = try {
-                repository.getDiscoveryDetail(tmdbId, isMovie)
-            } catch (e: Exception) {
-                ensureActive()
-                _toastMessage.value = "TMDB details request failed."
-                null
-            }
-            onComplete(detail)
-        }
-    }
-
+    suspend fun fetchDiscoveryDetail(tmdbId: Int, isMovie: Boolean) =
+        repository.getDiscoveryDetail(tmdbId, isMovie)
 
     fun trackDiscoveredShow(discovered: Show, context: android.content.Context? = null) {
         viewModelScope.launch {
@@ -464,7 +448,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         }
     }
 
-    suspend fun fetchSectionPage(sectionId: String, page: Int): List<Show> {
+    suspend fun fetchSectionPage(sectionId: String, page: Int): List<Show>? {
         val apiKey = _tmdbApiKey.value
         if (apiKey.isBlank()) return emptyList()
         return try {
@@ -492,10 +476,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
-            val detail = e.cause?.message ?: e.message ?: e::class.simpleName ?: "Unknown error"
-            _toastMessage.value = "TMDB request failed: $detail"
-            emptyList()
+            null
         }
     }
 
@@ -513,6 +494,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
         searchJob?.cancel()
         _searchQuery.value = query
         _searchResults.value = emptyList()
+        _searchFailed.value = false
         _isSearching.value = query.isNotBlank() && _tmdbApiKey.value.isNotBlank() &&
             _searchFilter.value != SearchFilter.LIBRARY
         if (!_isSearching.value) return
@@ -524,7 +506,7 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 _searchResults.value = results
             } catch (e: Exception) {
                 ensureActive()
-                _toastMessage.value = "TMDB search failed. Check your API key or network connection."
+                _searchFailed.value = true
             } finally {
                 if (isActive) _isSearching.value = false
             }

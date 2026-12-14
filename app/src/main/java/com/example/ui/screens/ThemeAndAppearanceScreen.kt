@@ -5,8 +5,12 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,21 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jbuilds.bingemode.ui.theme.bingeColorScheme
 import com.jbuilds.bingemode.ui.theme.elementBorder
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
-
-data class ThemePreset(
-    val id: String,
-    val name: String,
-    val description: String,
-    val primaryColor: Color,
-    val secondaryColor: Color,
-    val backgroundColor: Color,
-    val isAdaptive: Boolean = false
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,56 +59,18 @@ fun ThemeAndAppearanceScreen(
     var isTimeManagementExpanded by remember { mutableStateOf(true) }
     var isBehaviorExpanded by remember { mutableStateOf(true) }
 
+    val darkPreview = when (displayMode) {
+        "dark", "amoled" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
     val themePresets = listOf(
-        ThemePreset(
-            id = "adaptive",
-            name = "Adaptive",
-            description = "Wallpaper colors",
-            primaryColor = MaterialTheme.colorScheme.primary,
-            secondaryColor = MaterialTheme.colorScheme.secondary,
-            backgroundColor = MaterialTheme.colorScheme.background,
-            isAdaptive = true
-        ),
-        ThemePreset(
-            id = "cinema",
-            name = "Cinema",
-            description = "Gold & charcoal",
-            primaryColor = Color(0xFFFFB300),
-            secondaryColor = Color(0xFFD4C2AD),
-            backgroundColor = Color(0xFF121212)
-        ),
-        ThemePreset(
-            id = "cyberpunk",
-            name = "Cyberpunk",
-            description = "Neon pink & violet",
-            primaryColor = Color(0xFFFF007F),
-            secondaryColor = Color(0xFF00F0FF),
-            backgroundColor = Color(0xFF0B0714)
-        ),
-        ThemePreset(
-            id = "sunset",
-            name = "Sunset",
-            description = "Warm terracotta",
-            primaryColor = Color(0xFFFF7043),
-            secondaryColor = Color(0xFFFFCA28),
-            backgroundColor = Color(0xFF140D0C)
-        ),
-        ThemePreset(
-            id = "forest",
-            name = "Forest",
-            description = "Lush botanical greens",
-            primaryColor = Color(0xFF81C784),
-            secondaryColor = Color(0xFFAED581),
-            backgroundColor = Color(0xFF0A0D0B)
-        ),
-        ThemePreset(
-            id = "lavender",
-            name = "Lavender",
-            description = "Dreamlike purple",
-            primaryColor = Color(0xFFB39DDB),
-            secondaryColor = Color(0xFF80DEEA),
-            backgroundColor = Color(0xFF0B0910)
-        )
+        "adaptive" to "Adaptive",
+        "cinema" to "Cinema",
+        "cyberpunk" to "Cyberpunk",
+        "sunset" to "Sunset",
+        "forest" to "Forest",
+        "lavender" to "Lavender"
     )
 
     Scaffold(
@@ -122,9 +80,7 @@ fun ThemeAndAppearanceScreen(
                 title = {
                     Text(
                         text = "Theme & appearance",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp,
-                        letterSpacing = 1.5.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 },
@@ -204,7 +160,7 @@ fun ThemeAndAppearanceScreen(
                         ) {
                             // Display Mode Selection Group
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().selectableGroup(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -222,7 +178,7 @@ fun ThemeAndAppearanceScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(MaterialTheme.shapes.medium)
-                                            .clickable { viewModel.saveDisplayMode(modeId) }
+                                            .selectable(isSelected, role = Role.RadioButton) { viewModel.saveDisplayMode(modeId) }
                                             .padding(vertical = 8.dp)
                                     ) {
                                         Box(
@@ -263,27 +219,31 @@ fun ThemeAndAppearanceScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .horizontalScroll(rememberScrollState())
+                                    .selectableGroup(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                themePresets.forEach { preset ->
-                                    val isSelected = currentThemeMode == preset.id
+                                themePresets.forEach { (id, name) ->
+                                    val isSelected = currentThemeMode == id
+                                    val preview = bingeColorScheme(id, darkPreview, displayMode == "amoled")
                                     
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .selectable(isSelected, role = Role.RadioButton) { viewModel.saveThemeMode(id) }
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .size(width = 80.dp, height = 140.dp)
                                                 .clip(MaterialTheme.shapes.medium)
-                                                .background(preset.backgroundColor)
+                                                .background(preview.background)
                                                 .border(
                                                     width = if (isSelected) 3.dp else 1.dp,
-                                                    color = if (isSelected) preset.secondaryColor else Color.Transparent,
+                                                    color = if (isSelected) preview.secondary else Color.Transparent,
                                                     shape = MaterialTheme.shapes.medium
                                                 )
-                                                .clickable { viewModel.saveThemeMode(preset.id) }
                                         ) {
                                             Column(
                                                 modifier = Modifier
@@ -298,7 +258,7 @@ fun ThemeAndAppearanceScreen(
                                                         .fillMaxWidth(0.8f)
                                                         .height(16.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(preset.primaryColor.copy(alpha = 0.3f))
+                                                        .background(preview.primary.copy(alpha = 0.3f))
                                                 )
                                                 
                                                 // Content item placeholder
@@ -307,7 +267,7 @@ fun ThemeAndAppearanceScreen(
                                                         .fillMaxWidth(0.9f)
                                                         .height(30.dp)
                                                         .clip(MaterialTheme.shapes.extraSmall)
-                                                        .background(preset.primaryColor.copy(alpha = 0.2f))
+                                                        .background(preview.primary.copy(alpha = 0.2f))
                                                 ) {
                                                     Row(
                                                         modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
@@ -319,13 +279,13 @@ fun ThemeAndAppearanceScreen(
                                                                 .width(20.dp)
                                                                 .height(10.dp)
                                                                 .clip(RoundedCornerShape(4.dp))
-                                                                .background(preset.secondaryColor)
+                                                                .background(preview.secondary)
                                                         )
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(10.dp)
                                                                 .clip(CircleShape)
-                                                                .background(preset.primaryColor)
+                                                                .background(preview.primary)
                                                         )
                                                     }
                                                 }
@@ -336,7 +296,7 @@ fun ThemeAndAppearanceScreen(
                                                         .fillMaxWidth(0.9f)
                                                         .height(16.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(preset.primaryColor.copy(alpha = 0.3f))
+                                                        .background(preview.primary.copy(alpha = 0.3f))
                                                 )
                                                 
                                                 Spacer(modifier = Modifier.weight(1f))
@@ -346,13 +306,13 @@ fun ThemeAndAppearanceScreen(
                                                     modifier = Modifier
                                                         .size(12.dp)
                                                         .clip(CircleShape)
-                                                        .background(preset.primaryColor)
+                                                        .background(preview.primary)
                                                 )
                                             }
                                         }
                                         
                                         Text(
-                                            text = preset.name,
+                                            text = name,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             fontSize = 12.sp,
                                             color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -706,9 +666,11 @@ private fun AppearanceToggle(
 ) {
     val shapes = ListItemDefaults.segmentedShapes(index, count = 3)
     SegmentedListItem(
-        onClick = { onCheckedChange(!checked) },
         shapes = shapes,
-        modifier = Modifier.fillMaxWidth().elementBorder(shapes.shape),
+        modifier = Modifier
+            .fillMaxWidth()
+            .elementBorder(shapes.shape)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         supportingContent = { Text(description) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) }
     ) {

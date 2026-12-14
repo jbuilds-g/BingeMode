@@ -42,7 +42,7 @@ import com.jbuilds.bingemode.data.model.EpisodeInfo
 import com.jbuilds.bingemode.data.model.SeasonInfo
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddShowScreen(
     viewModel: BingeViewModel,
@@ -98,9 +98,7 @@ fun AddShowScreen(
                     title = {
                         Text(
                             text = "Manual Program Setup",
-                            fontWeight = FontWeight.Black,
-                            fontSize = 18.sp,
-                            letterSpacing = 0.5.sp
+                            style = MaterialTheme.typography.titleLarge
                         )
                     },
                     navigationIcon = {
@@ -122,7 +120,7 @@ fun AddShowScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .imePadding().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 // Info banner
@@ -130,10 +128,10 @@ fun AddShowScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
                     ),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .elementBorder(RoundedCornerShape(16.dp))
+                        .elementBorder(MaterialTheme.shapes.medium)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -173,7 +171,7 @@ fun AddShowScreen(
                     label = { Text("Program Title") },
                     placeholder = { Text("e.g. My Custom Show") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("title_input"),
@@ -245,7 +243,7 @@ fun AddShowScreen(
                     ) {
                         Button(
                             onClick = { photoPickerLauncher.launch("image/*") },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -276,8 +274,8 @@ fun AddShowScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
+                            shape = MaterialTheme.shapes.medium,
+                            textStyle = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("poster_url_input"),
@@ -303,11 +301,11 @@ fun AddShowScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.largeIncreased,
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .elementBorder(RoundedCornerShape(20.dp))
+                        .elementBorder(MaterialTheme.shapes.largeIncreased)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -320,22 +318,22 @@ fun AddShowScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        // Wrap layout flow for Statuses
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             statuses.forEach { statusText ->
                                 val selected = selectedStatus == statusText
                                 FilterChip(
                                     selected = selected,
                                     onClick = { selectedStatus = statusText },
-                                    label = { Text(statusText, fontSize = 10.sp) },
+                                    label = { Text(statusText) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                     ),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = MaterialTheme.shapes.small
                                 )
                             }
                         }
@@ -391,11 +389,11 @@ fun AddShowScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.largeIncreased,
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .elementBorder(RoundedCornerShape(20.dp))
+                        .elementBorder(MaterialTheme.shapes.largeIncreased)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -418,7 +416,7 @@ fun AddShowScreen(
                                     imeAction = ImeAction.Next
                                 ),
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier.weight(1f)
                             )
 
@@ -441,7 +439,7 @@ fun AddShowScreen(
                                     imeAction = ImeAction.Done
                                 ),
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -561,7 +559,6 @@ fun AddShowScreen(
                         )
                         onNavigateBack()
                     },
-                    shape = RoundedCornerShape(100.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -574,8 +571,7 @@ fun AddShowScreen(
                 ) {
                     Text(
                         text = "Create Manual Program",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }

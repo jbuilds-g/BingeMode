@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,13 +25,14 @@ import androidx.compose.material3.*
 import androidx.compose.ui.layout.ContentScale
 import com.jbuilds.bingemode.ui.components.MediaImage
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -268,16 +270,7 @@ fun ShowChecklistScreen(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     val progress = if (totalEps > 0) watchedCount.toFloat() / totalEps else 0f
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                        strokeCap = StrokeCap.Round,
-                                        drawStopIndicator = {}
-                                    )
+                                    WatchProgress(progress)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = "Binge Progress: $watchedCount of $totalEps watched",
@@ -624,7 +617,7 @@ fun ShowChecklistScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = Color.White
+                        contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
                     Text(if (showState?.isMovie() == true) "Stop tracking" else "Delete Tracked Show")
@@ -897,7 +890,7 @@ fun EpisodeProgressRow(
             .fillMaxWidth()
             .elementBorder(MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
-            .clickable { onClick() }
+            .toggleable(value = isWatched, role = Role.Checkbox, onValueChange = { onClick() })
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -905,9 +898,7 @@ fun EpisodeProgressRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clickable { onClick() },
+                    modifier = Modifier.size(32.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -928,7 +919,7 @@ fun EpisodeProgressRow(
                         if (isWatched) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
-                                contentDescription = "Watched",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -994,7 +985,7 @@ fun EpisodeProgressRow(
                 if (!overview.isNullOrBlank()) {
                     IconButton(
                         onClick = { expandedOverview = !expandedOverview },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = if (expandedOverview) Icons.Rounded.ExpandLess else Icons.Rounded.Info,
@@ -1058,21 +1049,20 @@ fun AutoCheckConfigCard(
         else selectedDaysStr.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
     }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val timePickerDialog = remember(show.id, selectedHour, selectedMinute, use24HourClock) {
-        android.app.TimePickerDialog(
-            context,
-            { _, hour, minute ->
-                val hStr = String.format("%02d", hour)
-                val mStr = String.format("%02d", minute)
-                selectedHour = hStr
-                selectedMinute = mStr
-                timeStr = "$hStr:$mStr"
-                onSaveConfig(enabled, selectedDaysStr, "$hStr:$mStr", selectedType, episodesCount)
-            },
-            selectedHour.toIntOrNull() ?: 20,
-            selectedMinute.toIntOrNull() ?: 0,
-            use24HourClock
+    var showTimePicker by rememberSaveable(show.id) { mutableStateOf(false) }
+    if (showTimePicker) {
+        ScheduledTimePicker(
+            hour = selectedHour.toIntOrNull()?.coerceIn(0, 23) ?: 20,
+            minute = selectedMinute.toIntOrNull()?.coerceIn(0, 59) ?: 0,
+            use24HourClock = use24HourClock,
+            onDismiss = { showTimePicker = false },
+            onSave = { hour, minute ->
+                selectedHour = hour.toString().padStart(2, '0')
+                selectedMinute = minute.toString().padStart(2, '0')
+                timeStr = "$selectedHour:$selectedMinute"
+                showTimePicker = false
+                onSaveConfig(enabled, selectedDaysStr, timeStr, selectedType, episodesCount)
+            }
         )
     }
 
@@ -1184,7 +1174,7 @@ fun AutoCheckConfigCard(
                     )
                     IconButton(
                         onClick = { isExpanded = !isExpanded },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ExpandMore,
@@ -1367,10 +1357,10 @@ fun AutoCheckConfigCard(
                                 letterSpacing = 1.sp
                             )
                             Card(
-                                onClick = { timePickerDialog.show() },
+                                onClick = { showTimePicker = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(46.dp),
+                                    .heightIn(min = 48.dp),
                                 shape = MaterialTheme.shapes.small,
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -1382,8 +1372,8 @@ fun AutoCheckConfigCard(
                             ) {
                                 Row(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
+                                        .fillMaxWidth().heightIn(min = 48.dp)
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1495,6 +1485,41 @@ fun AutoCheckConfigCard(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduledTimePicker(
+    hour: Int,
+    minute: Int,
+    use24HourClock: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Int, Int) -> Unit
+) {
+    val state = rememberTimePickerState(hour, minute, is24Hour = use24HourClock)
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    var useTextInput by rememberSaveable {
+        mutableStateOf(configuration.screenHeightDp < 480 || configuration.screenWidthDp < 360 || configuration.fontScale >= 1.5f)
+    }
+
+    TimePickerDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Scheduled check time") },
+        modeToggleButton = {
+            TextButton(onClick = { useTextInput = !useTextInput }) {
+                Text(if (useTextInput) "Clock" else "Keyboard")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(state.hour, state.minute) },
+                enabled = !useTextInput || state.isInputValid
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    ) {
+        if (useTextInput) TimeInput(state) else TimePicker(state)
     }
 }
 
