@@ -79,6 +79,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.jbuilds.bingemode.ui.components.MediaImage
+import com.jbuilds.bingemode.ui.components.AppTopBar
+import com.jbuilds.bingemode.ui.components.FloatingTabBar
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 import com.jbuilds.bingemode.ui.viewmodel.DiscoveryState
@@ -155,27 +157,8 @@ fun BingeDashboardScreen(
             containerColor = Color.Transparent,
             topBar = {
                 if (activeTab < 2) {
-                    TopAppBar(
-                        title = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                androidx.compose.foundation.Image(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.jbuilds.bingemode.R.drawable.ic_app_logo),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Text(
-                                    text = "BingeMode",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent
-                        ),
+                    AppTopBar(
+                        title = "BingeMode",
                         actions = {
                             if (useRail || !showToolbarSearch) {
                                 IconButton(onClick = { selectTab(0, focusSearch = true) }) {
@@ -200,102 +183,32 @@ fun BingeDashboardScreen(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                BoxWithConstraints {
-                    val colors = MaterialTheme.colorScheme
-                    val labelStyle = MaterialTheme.typography.labelLarge
-                    val actions = if (showToolbarSearch) {
-                        destinations.toMutableList().apply {
-                            add(1, Triple(-1, Icons.Rounded.Search, "Search Discover"))
-                        }
-                    } else destinations
-                    val tabLabel = destinations.firstOrNull { it.first == activeTab }?.third.orEmpty()
-                    val iconTarget = 48.dp
-                    val buttonPadding = 12.dp
-                    val iconSize = 20.dp
-                    val labelGap = 4.dp
-                    val toolbarPadding = 4.dp
-                    val fabWidth = 56.dp
-                    val fabGap = 12.dp
-                    val gapCount = actions.size - 1
-                    val fixedWidth = toolbarPadding * 2 + fabWidth + fabGap
-                    val actionGap = ((maxWidth - fixedWidth - iconTarget * actions.size) / gapCount)
-                        .coerceIn(0.dp, 8.dp)
-                    val chromeWidth = (iconTarget + actionGap) * gapCount +
-                        buttonPadding * 2 + iconSize + labelGap + fixedWidth
-                    val labelWidth = rememberTextMeasurer().measure(tabLabel, labelStyle).size.width
-                    val showLabel = !hideNavLabels && with(LocalDensity.current) {
-                        labelWidth <= (maxWidth - chromeWidth).roundToPx()
+                val actions = if (showToolbarSearch) {
+                    destinations.toMutableList().apply {
+                        add(1, Triple(-1, Icons.Rounded.Search, "Search Discover"))
                     }
-                    val toolbarShape = FloatingToolbarDefaults.ContainerShape
-                    val toolbarMaxWidth = (maxWidth - fabWidth - fabGap).coerceAtLeast(0.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(fabGap),
-                        verticalAlignment = Alignment.CenterVertically
+                } else destinations
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FloatingTabBar(
+                        destinations = actions,
+                        current = destinations.first { it.first == activeTab },
+                        labelFor = { it.third },
+                        iconFor = { it.second },
+                        onSelect = { (tab) -> if (tab == -1) selectTab(0, focusSearch = true) else selectTab(tab) },
+                        modifier = Modifier.weight(1f, fill = false),
+                        showLabels = !hideNavLabels,
+                        isAction = { it.first == -1 }
+                    )
+                    FloatingToolbarDefaults.StandardFloatingActionButton(
+                        onClick = onNavigateToAddShow,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(56.dp).elementBorder(FloatingActionButtonDefaults.shape)
                     ) {
-                        HorizontalFloatingToolbar(
-                            expanded = true,
-                            modifier = Modifier
-                                .widthIn(max = toolbarMaxWidth)
-                                .border(1.dp, colors.outline.copy(alpha = 0.65f), toolbarShape),
-                            shape = toolbarShape,
-                            contentPadding = PaddingValues(horizontal = toolbarPadding, vertical = 4.dp),
-                            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                                toolbarContainerColor = colors.surfaceContainer
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(actionGap),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                actions.forEach { (tab, icon, label) ->
-                                    if (activeTab == tab && showLabel) {
-                                        FilledTonalButton(
-                                            onClick = { selectTab(tab) },
-                                            contentPadding = PaddingValues(horizontal = buttonPadding, vertical = 10.dp),
-                                            modifier = Modifier.semantics {
-                                                role = Role.Tab
-                                                selected = true
-                                            }
-                                        ) {
-                                            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                                            Spacer(Modifier.width(labelGap))
-                                            Text(label, style = labelStyle, maxLines = 1)
-                                        }
-                                    } else if (tab == -1) {
-                                        IconButton(
-                                            onClick = { selectTab(0, focusSearch = true) },
-                                            modifier = Modifier.width(iconTarget)
-                                        ) {
-                                            Icon(icon, contentDescription = label)
-                                        }
-                                    } else {
-                                        FilledTonalIconToggleButton(
-                                            checked = activeTab == tab,
-                                            onCheckedChange = { selectTab(tab) },
-                                            modifier = Modifier.width(iconTarget).semantics {
-                                                role = Role.Tab
-                                                selected = activeTab == tab
-                                            },
-                                            colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                                                containerColor = Color.Transparent
-                                            )
-                                        ) {
-                                            Icon(icon, contentDescription = label)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        FloatingToolbarDefaults.StandardFloatingActionButton(
-                            onClick = onNavigateToAddShow,
-                            containerColor = colors.primaryContainer,
-                            contentColor = colors.onPrimaryContainer,
-                            modifier = Modifier.size(fabWidth)
-                                .elementBorder(FloatingActionButtonDefaults.shape)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Add Show")
-                        }
+                        Icon(Icons.Rounded.Add, contentDescription = "Add Show")
                     }
                 }
             }

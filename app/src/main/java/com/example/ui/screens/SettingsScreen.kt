@@ -13,8 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Info
@@ -35,14 +33,18 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbuilds.bingemode.BuildConfig
+import com.jbuilds.bingemode.ui.components.SettingsTopBar
+import com.jbuilds.bingemode.ui.components.SettingsGroup
+import com.jbuilds.bingemode.ui.components.SettingsCard
+import com.jbuilds.bingemode.ui.components.SettingsLinkRow
+import com.jbuilds.bingemode.ui.components.SettingsRow
+import com.jbuilds.bingemode.ui.components.SettingsIcon
 import com.jbuilds.bingemode.ui.components.SwitchWithStateIcon
-import com.jbuilds.bingemode.ui.theme.elementBorder
+import com.jbuilds.bingemode.ui.theme.screenBackground
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 
 enum class SettingsPage(val route: String) {
@@ -66,7 +68,7 @@ fun SettingsScreen(
     SettingsPageScaffold("Settings", onNavigateBack, bottomOverlayPadding = bottomOverlayPadding) {
         SettingsGroup("Preferences") {
             SettingsLink(
-                title = "Theme & appearance",
+                title = "Appearance",
                 description = "Display mode, colors and navigation",
                 icon = Icons.Rounded.Palette,
                 count = 2,
@@ -129,7 +131,6 @@ fun SettingsScreen(
 
 @Composable
 private fun SequentialAutoFillPreview(enabled: Boolean) {
-    val shape = ListItemDefaults.segmentedShapes(index = 1, count = 2).shape
     val transition = rememberInfiniteTransition(label = "Sequential auto-fill preview")
     val progress = transition.animateFloat(
         initialValue = 0f,
@@ -141,10 +142,9 @@ private fun SequentialAutoFillPreview(enabled: Boolean) {
     val showTap by remember { derivedStateOf { progress.value < 0.12f || progress.value > 0.94f } }
     val colors = MaterialTheme.colorScheme
 
-    Surface(
-        shape = shape,
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().elementBorder(shape).clearAndSetSemantics {
+    SettingsCard(
+        first = false,
+        modifier = Modifier.clearAndSetSemantics {
             contentDescription = if (enabled) {
                 "Example: Selecting episode 3 also marks episodes 1 and 2."
             } else {
@@ -198,7 +198,6 @@ private fun SequentialAutoFillPreview(enabled: Boolean) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsPageScaffold(
     title: String,
@@ -208,19 +207,10 @@ internal fun SettingsPageScaffold(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Scaffold(
+        modifier = if (bottomOverlayPadding == null) Modifier.screenBackground() else Modifier,
         containerColor = Color.Transparent,
         snackbarHost = snackbarHost,
-        topBar = {
-            TopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Navigate back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
-        }
+        topBar = { SettingsTopBar(title, onBack = onNavigateBack) }
     ) { padding ->
         val viewportPadding = if (bottomOverlayPadding == null) {
             padding
@@ -255,19 +245,6 @@ internal fun SettingsPageScaffold(
 }
 
 @Composable
-internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title,
-            modifier = Modifier.padding(start = 8.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
-    }
-}
-
-@Composable
 internal fun SettingsLink(
     title: String,
     description: String,
@@ -279,18 +256,16 @@ internal fun SettingsLink(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    val shapes = ListItemDefaults.segmentedShapes(index, count)
-    SegmentedListItem(
-        onClick = onClick,
+    SettingsLinkRow(
+        title = title,
+        summary = description,
+        first = index == 0,
+        last = index == count - 1,
         enabled = enabled,
-        shapes = shapes,
-        modifier = Modifier.fillMaxWidth().elementBorder(shapes.shape),
-        leadingContent = leadingContent ?: { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        supportingContent = { Text(description) },
-        trailingContent = if (showArrow) {
-            { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) }
-        } else null
-    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
+        showArrow = showArrow,
+        leadingContent = leadingContent ?: { SettingsIcon(icon) },
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -303,14 +278,13 @@ internal fun SettingsSwitch(
     icon: ImageVector? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val shapes = ListItemDefaults.segmentedShapes(index, count)
-    SegmentedListItem(
-        shapes = shapes,
-        modifier = Modifier.fillMaxWidth()
-            .elementBorder(shapes.shape)
-            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
-        leadingContent = icon?.let { { Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } },
-        supportingContent = { Text(description) },
+    SettingsRow(
+        title = title,
+        summary = description,
+        first = index == 0,
+        last = index == count - 1,
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange),
+        leadingContent = icon?.let { { SettingsIcon(it, MaterialTheme.colorScheme.secondaryContainer) } },
         trailingContent = { SwitchWithStateIcon(checked, onCheckedChange = null) }
-    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
+    )
 }
