@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.jbuilds.bingemode.ui.components.MediaImage
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
+import com.jbuilds.bingemode.ui.viewmodel.discoverySectionTitle
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -44,27 +45,8 @@ fun SectionGridScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
-    // Determine user friendly title of the section
-    val sectionTitle = when (sectionId) {
-        "coming_soon" -> "Coming Soon"
-        "trending_movies" -> "Trending Movies"
-        "top_rated_movies" -> "Best Movies of All Time"
-        "trending_tv" -> "Trending TV Series"
-        "top_rated_tv" -> "Highly Rated Series"
-        "popular_tv" -> "Popular Series Right Now"
-        else -> {
-            val genreIds = sectionId.removePrefix("genre_").split("_").mapNotNull { it.toIntOrNull() }
-            val genreName = mapOf(
-                "28_10759" to "Action", "12_10759" to "Adventure", "16_16" to "Animation",
-                "35_35" to "Comedy", "80_80" to "Crime", "99_99" to "Documentary",
-                "18_18" to "Drama", "10751_10751" to "Family", "14_10765" to "Fantasy",
-                "9648_9648" to "Mystery", "878_10765" to "Science Fiction",
-                "10752_10768" to "War", "37_37" to "Western"
-            )[genreIds.joinToString("_")]
-            if (genreName != null) genreName else "Discover Feed"
-        }
-    }
-    
+    val sectionTitle = discoverySectionTitle(sectionId)
+
     var itemsList by remember(sectionId) { mutableStateOf<List<Show>>(emptyList()) }
     var currentPage by remember(sectionId) { mutableIntStateOf(1) }
     var isLoadingInitial by remember(sectionId) { mutableStateOf(true) }
@@ -168,7 +150,10 @@ fun SectionGridScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(itemsList, key = { it.sectionItemKey() }) { item ->
-                        GridDiscoveryCard(item = item, showRegionalMovieDate = sectionId == "coming_soon") {
+                        GridDiscoveryCard(
+                            item = item,
+                            showMovieReleaseDate = sectionId == "coming_soon" || sectionId == "latest_movies"
+                        ) {
                             selectedItem = item
                         }
                     }
@@ -211,7 +196,7 @@ fun SectionGridScreen(
 @Composable
 fun GridDiscoveryCard(
     item: Show,
-    showRegionalMovieDate: Boolean = false,
+    showMovieReleaseDate: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -305,7 +290,7 @@ fun GridDiscoveryCard(
                 textAlign = TextAlign.Center
             )
 
-            if ((!item.isMovie() || showRegionalMovieDate) && !item.releaseDate.isNullOrBlank()) {
+            if ((!item.isMovie() || showMovieReleaseDate) && !item.releaseDate.isNullOrBlank()) {
                 Text(
                     text = item.releaseDate,
                     style = MaterialTheme.typography.labelSmall.copy(

@@ -3,6 +3,7 @@ package com.jbuilds.bingemode.data.repository
 import android.content.Context
 import com.jbuilds.bingemode.data.backup.BackupPayload
 import com.jbuilds.bingemode.data.api.TmdbService
+import com.jbuilds.bingemode.data.api.TmdbDiscoverItem
 import com.jbuilds.bingemode.data.api.regionalReleaseDate
 import com.jbuilds.bingemode.data.api.ArtworkGallery
 import com.jbuilds.bingemode.data.api.TmdbImageItem
@@ -354,25 +355,80 @@ class BingeRepository(context: Context) {
         }
     }
 
-    // TMDB genre discovery across movies and TV.
-    suspend fun getGenreDiscoveries(movieGenreId: Int, tvGenreId: Int, page: Int = 1): List<Show> {
-        val apiKey = getSetting("tmdb_key") ?: return emptyList()
-        if (apiKey.isBlank()) return emptyList()
+    private fun TmdbDiscoverItem.toMovieShow(): Show? {
+        val movieTitle = title ?: return null
+        return Show(
+            title = movieTitle,
+            tmdbId = id,
+            poster = posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
+            mediaType = "movie",
+            status = "Movie",
+            rating = voteAverage ?: 0.0,
+            releaseDate = releaseDate,
+            seasonData = emptyList(),
+            updated = System.currentTimeMillis()
+        )
+    }
+
+    private fun TmdbDiscoverItem.toTvShow(): Show? {
+        val tvTitle = name ?: return null
+        return Show(
+            title = tvTitle,
+            tmdbId = id,
+            poster = posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
+            mediaType = "tv",
+            status = "Returning Series",
+            rating = voteAverage ?: 0.0,
+            releaseDate = firstAirDate,
+            seasonData = emptyList(),
+            updated = System.currentTimeMillis()
+        )
+    }
+
+    private fun todayIsoDate(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    // Latest releases are based on original release / first air dates, never future titles.
+    suspend fun getLatestMovies(page: Int = 1): List<Show> {
+        val apiKey = getSetting("tmdb_key")?.takeIf { it.isNotBlank() } ?: return emptyList()
         return try {
-            val movies = tmdbService.discoverMoviesByGenre(apiKey, movieGenreId, page).results.mapNotNull { item ->
-                val title = item.title ?: return@mapNotNull null
-                Show(
-                    title = title,
-                    tmdbId = item.id,
-                    poster = item.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
-                    mediaType = "movie",
-                    status = "Movie",
-                    rating = item.voteAverage ?: 0.0,
-                    releaseDate = item.releaseDate,
-                    seasonData = emptyList(),
-                    updated = System.currentTimeMillis()
-                )
-            }
+            tmdbService.discoverLatestMovies(apiKey, page, todayIsoDate()).results
+                .mapNotNull { it.toMovieShow() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw TmdbApiException("TMDB latest movies request failed", e)
+        }
+    }
+
+    suspend fun getLatestTv(page: Int = 1): List<Show> {
+        val apiKey = getSetting("tmdb_key")?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return try {
+            tmdbService.discoverLatestTv(apiKey, page, todayIsoDate()).results
+                .mapNotNull { it.toTvShow() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw TmdbApiException("TMDB latest TV request failed", e)
+        }
+    }
+
+    suspend fun getGenreMovies(movieGenreId: Int, page: Int = 1): List<Show> {
+        val apiKey = getSetting("tmdb_key")?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return try {
+            tmdbService.discoverMoviesByGenre(apiKey, movieGenreId, page).results
+                .mapNotNull { it.toMovieShow() }
+                .sortedByDescending { it.rating }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw TmdbApiException("TMDB movie genre discovery failed", e)
+        }
+    }
+
+    suspend fun getGenreTv(movieGenreId: Int, tvGenreId: Int, page: Int = 1): List<Show> {
+        val apiKey = getSetting("tmdb_key")?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return try {
             val customTvKeyword = when (movieGenreId) {
                 27 -> "horror"
                 10402 -> "music"
@@ -391,25 +447,13 @@ class BingeRepository(context: Context) {
                 }
                 else -> null
             }
-            val tv = tvResponse?.results?.mapNotNull { item ->
-                val title = item.name ?: return@mapNotNull null
-                Show(
-                    title = title,
-                    tmdbId = item.id,
-                    poster = item.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
-                    mediaType = "tv",
-                    status = "Returning Series",
-                    rating = item.voteAverage ?: 0.0,
-                    releaseDate = item.firstAirDate,
-                    seasonData = emptyList(),
-                    updated = System.currentTimeMillis()
-                )
-            }.orEmpty()
-            (movies + tv).sortedByDescending { it.rating }
+            tvResponse?.results.orEmpty()
+                .mapNotNull { it.toTvShow() }
+                .sortedByDescending { it.rating }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw TmdbApiException("TMDB genre discovery failed", e)
+            throw TmdbApiException("TMDB TV genre discovery failed", e)
         }
     }
 
