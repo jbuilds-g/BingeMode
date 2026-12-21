@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.jbuilds.bingemode.data.backup.BackupParser
 import com.jbuilds.bingemode.data.backup.BackupPayload
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
+import com.jbuilds.bingemode.ui.components.SettingsGroup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

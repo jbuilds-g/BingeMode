@@ -79,9 +79,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.jbuilds.bingemode.ui.components.MediaImage
+import com.jbuilds.bingemode.ui.components.AppTopBar
+import com.jbuilds.bingemode.ui.components.FloatingTabBar
 import com.jbuilds.bingemode.data.model.Show
 import com.jbuilds.bingemode.ui.viewmodel.BingeViewModel
 import com.jbuilds.bingemode.ui.viewmodel.DiscoveryState
+import com.jbuilds.bingemode.ui.viewmodel.GenreContent
+import com.jbuilds.bingemode.ui.viewmodel.LatestSectionState
+import com.jbuilds.bingemode.ui.viewmodel.discoveryGenres
+import com.jbuilds.bingemode.ui.viewmodel.discoverySectionTitle
 import com.jbuilds.bingemode.ui.viewmodel.SearchFilter
 import com.jbuilds.bingemode.ui.viewmodel.matchesTrackedTitle
 import com.jbuilds.bingemode.ui.viewmodel.matchingTitles
@@ -155,27 +161,8 @@ fun BingeDashboardScreen(
             containerColor = Color.Transparent,
             topBar = {
                 if (activeTab < 2) {
-                    TopAppBar(
-                        title = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                androidx.compose.foundation.Image(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.jbuilds.bingemode.R.drawable.ic_app_logo),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Text(
-                                    text = "BingeMode",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent
-                        ),
+                    AppTopBar(
+                        title = "BingeMode",
                         actions = {
                             if (useRail || !showToolbarSearch) {
                                 IconButton(onClick = { selectTab(0, focusSearch = true) }) {
@@ -200,102 +187,32 @@ fun BingeDashboardScreen(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                BoxWithConstraints {
-                    val colors = MaterialTheme.colorScheme
-                    val labelStyle = MaterialTheme.typography.labelLarge
-                    val actions = if (showToolbarSearch) {
-                        destinations.toMutableList().apply {
-                            add(1, Triple(-1, Icons.Rounded.Search, "Search Discover"))
-                        }
-                    } else destinations
-                    val tabLabel = destinations.firstOrNull { it.first == activeTab }?.third.orEmpty()
-                    val iconTarget = 48.dp
-                    val buttonPadding = 12.dp
-                    val iconSize = 20.dp
-                    val labelGap = 4.dp
-                    val toolbarPadding = 4.dp
-                    val fabWidth = 56.dp
-                    val fabGap = 12.dp
-                    val gapCount = actions.size - 1
-                    val fixedWidth = toolbarPadding * 2 + fabWidth + fabGap
-                    val actionGap = ((maxWidth - fixedWidth - iconTarget * actions.size) / gapCount)
-                        .coerceIn(0.dp, 8.dp)
-                    val chromeWidth = (iconTarget + actionGap) * gapCount +
-                        buttonPadding * 2 + iconSize + labelGap + fixedWidth
-                    val labelWidth = rememberTextMeasurer().measure(tabLabel, labelStyle).size.width
-                    val showLabel = !hideNavLabels && with(LocalDensity.current) {
-                        labelWidth <= (maxWidth - chromeWidth).roundToPx()
+                val actions = if (showToolbarSearch) {
+                    destinations.toMutableList().apply {
+                        add(1, Triple(-1, Icons.Rounded.Search, "Search Discover"))
                     }
-                    val toolbarShape = FloatingToolbarDefaults.ContainerShape
-                    val toolbarMaxWidth = (maxWidth - fabWidth - fabGap).coerceAtLeast(0.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(fabGap),
-                        verticalAlignment = Alignment.CenterVertically
+                } else destinations
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FloatingTabBar(
+                        destinations = actions,
+                        current = destinations.first { it.first == activeTab },
+                        labelFor = { it.third },
+                        iconFor = { it.second },
+                        onSelect = { (tab) -> if (tab == -1) selectTab(0, focusSearch = true) else selectTab(tab) },
+                        modifier = Modifier.weight(1f, fill = false),
+                        showLabels = !hideNavLabels,
+                        isAction = { it.first == -1 }
+                    )
+                    FloatingToolbarDefaults.StandardFloatingActionButton(
+                        onClick = onNavigateToAddShow,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(56.dp).elementBorder(FloatingActionButtonDefaults.shape)
                     ) {
-                        HorizontalFloatingToolbar(
-                            expanded = true,
-                            modifier = Modifier
-                                .widthIn(max = toolbarMaxWidth)
-                                .border(1.dp, colors.outline.copy(alpha = 0.65f), toolbarShape),
-                            shape = toolbarShape,
-                            contentPadding = PaddingValues(horizontal = toolbarPadding, vertical = 4.dp),
-                            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                                toolbarContainerColor = colors.surfaceContainer
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(actionGap),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                actions.forEach { (tab, icon, label) ->
-                                    if (activeTab == tab && showLabel) {
-                                        FilledTonalButton(
-                                            onClick = { selectTab(tab) },
-                                            contentPadding = PaddingValues(horizontal = buttonPadding, vertical = 10.dp),
-                                            modifier = Modifier.semantics {
-                                                role = Role.Tab
-                                                selected = true
-                                            }
-                                        ) {
-                                            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
-                                            Spacer(Modifier.width(labelGap))
-                                            Text(label, style = labelStyle, maxLines = 1)
-                                        }
-                                    } else if (tab == -1) {
-                                        IconButton(
-                                            onClick = { selectTab(0, focusSearch = true) },
-                                            modifier = Modifier.width(iconTarget)
-                                        ) {
-                                            Icon(icon, contentDescription = label)
-                                        }
-                                    } else {
-                                        FilledTonalIconToggleButton(
-                                            checked = activeTab == tab,
-                                            onCheckedChange = { selectTab(tab) },
-                                            modifier = Modifier.width(iconTarget).semantics {
-                                                role = Role.Tab
-                                                selected = activeTab == tab
-                                            },
-                                            colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                                                containerColor = Color.Transparent
-                                            )
-                                        ) {
-                                            Icon(icon, contentDescription = label)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        FloatingToolbarDefaults.StandardFloatingActionButton(
-                            onClick = onNavigateToAddShow,
-                            containerColor = colors.primaryContainer,
-                            contentColor = colors.onPrimaryContainer,
-                            modifier = Modifier.size(fabWidth)
-                                .elementBorder(FloatingActionButtonDefaults.shape)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Add Show")
-                        }
+                        Icon(Icons.Rounded.Add, contentDescription = "Add Show")
                     }
                 }
             }
@@ -837,6 +754,8 @@ fun BingeDashboardScreen(
                 val topRatedMovies by viewModel.topRatedMovies.collectAsState()
                 val topRatedTvShows by viewModel.topRatedTvShows.collectAsState()
                 val popularTvShows by viewModel.popularTvShows.collectAsState()
+                val latestMovies by viewModel.latestMovies.collectAsState()
+                val latestTvShows by viewModel.latestTvShows.collectAsState()
                 val apiKey by viewModel.tmdbApiKey.collectAsState()
                 val searchQuery by viewModel.searchQuery.collectAsState()
                 val catalogResults by viewModel.searchResults.collectAsState()
@@ -853,27 +772,6 @@ fun BingeDashboardScreen(
                 val searchFocus = remember { FocusRequester() }
                 val keyboard = LocalSoftwareKeyboardController.current
                 val genreSectionOffsets = remember { mutableStateMapOf<String, Int>() }
-                val discoveryGenres = remember {
-                    listOf(
-                        Triple("Action", 28, 10759),
-                        Triple("Adventure", 12, 10759),
-                        Triple("Animation", 16, 16),
-                        Triple("Comedy", 35, 35),
-                        Triple("Crime", 80, 80),
-                        Triple("Documentary", 99, 99),
-                        Triple("Drama", 18, 18),
-                        Triple("Family", 10751, 10751),
-                        Triple("Fantasy", 14, 10765),
-                        Triple("Horror", 27, 0),
-                        Triple("Music", 10402, 0),
-                        Triple("Mystery", 9648, 9648),
-                        Triple("Romance", 10749, 0),
-                        Triple("Science Fiction", 878, 10765),
-                        Triple("Thriller", 53, 0),
-                        Triple("War", 10752, 10768),
-                        Triple("Western", 37, 37)
-                    )
-                }
                 var visibleGenreCount by remember { mutableIntStateOf(0) }
                 var pendingGenreScrollKey by remember { mutableStateOf<String?>(null) }
                 val genreResults = remember { mutableStateMapOf<String, List<Show>>() }
@@ -1144,25 +1042,21 @@ fun BingeDashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                items(discoveryGenres) { (genreName, movieGenreId, tvGenreId) ->
+                                items(discoveryGenres) { genre ->
                                     SuggestionChip(
                                         onClick = {
-                                            val key = "${movieGenreId}_${tvGenreId}"
-                                            val targetIndex = discoveryGenres.indexOfFirst {
-                                                it.second == movieGenreId && it.third == tvGenreId
-                                            }
+                                            val key = genre.key
+                                            val targetIndex = discoveryGenres.indexOf(genre)
                                             if (targetIndex >= 0 && targetIndex >= visibleGenreCount) {
                                                 val oldCount = visibleGenreCount
                                                 visibleGenreCount = targetIndex + 1
-                                                discoveryGenres.subList(oldCount, targetIndex + 1).forEach { (_, movieId, tvId) ->
-                                                    requestGenreLoad("${movieId}_${tvId}")
-                                                }
+                                                discoveryGenres.subList(oldCount, targetIndex + 1).forEach { requestGenreLoad(it.key) }
                                             } else {
                                                 requestGenreLoad(key)
                                             }
                                             pendingGenreScrollKey = key
                                         },
-                                        label = { Text(genreName) },
+                                        label = { Text(genre.name) },
                                         shape = CircleShape
                                     )
                                 }
@@ -1194,7 +1088,7 @@ fun BingeDashboardScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     items(upcomingMovies, key = { it.tmdbId ?: it.id }) { mv ->
-                                        DiscoveryCard(item = mv, showRegionalMovieDate = true) {
+                                        DiscoveryCard(item = mv, showMovieReleaseDate = true) {
                                             selectedDiscoveryItem = mv
                                         }
                                     }
@@ -1204,6 +1098,14 @@ fun BingeDashboardScreen(
                                 }
                             }
                         }
+
+                        LatestDiscoveryRow(
+                            sectionId = "latest_movies",
+                            state = latestMovies,
+                            onRetry = { viewModel.retryLatestSection("latest_movies") },
+                            onSelect = { selectedDiscoveryItem = it },
+                            onViewAll = { onNavigateToSectionGrid("latest_movies") }
+                        )
 
                         // Trending Movies row
                         Column(
@@ -1287,6 +1189,14 @@ fun BingeDashboardScreen(
                                 }
                             }
                         }
+
+                        LatestDiscoveryRow(
+                            sectionId = "latest_tv",
+                            state = latestTvShows,
+                            onRetry = { viewModel.retryLatestSection("latest_tv") },
+                            onSelect = { selectedDiscoveryItem = it },
+                            onViewAll = { onNavigateToSectionGrid("latest_tv") }
+                        )
 
                         // Trending TV Shows row
                         Column(
@@ -1397,8 +1307,8 @@ fun BingeDashboardScreen(
                         }
 
                         // Dedicated genre sections
-                        discoveryGenres.take(visibleGenreCount).forEach { (genreName, movieGenreId, tvGenreId) ->
-                            val genreKey = "${movieGenreId}_${tvGenreId}"
+                        discoveryGenres.take(visibleGenreCount).forEach { genre ->
+                            val genreKey = genre.key
                             val results = genreResults[genreKey].orEmpty()
                             val movieResults = results.filter { it.mediaType.equals("movie", true) }
                             val tvResults = results.filter { it.mediaType.equals("tv", true) }
@@ -1415,7 +1325,7 @@ fun BingeDashboardScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "$genreName Movies",
+                                    text = genre.title(GenreContent.MOVIES),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onBackground,
@@ -1440,12 +1350,12 @@ fun BingeDashboardScreen(
                                         items(movieResults, key = { "movie_${it.tmdbId ?: it.id}" }) { item ->
                                             DiscoveryCard(item = item) { selectedDiscoveryItem = item }
                                         }
-                                        item { PullToViewAllItem { onNavigateToSectionGrid("genre_${movieGenreId}_${tvGenreId}") } }
+                                        item { PullToViewAllItem { onNavigateToSectionGrid(genre.sectionId(GenreContent.MOVIES)) } }
                                     }
                                 }
 
                                 Text(
-                                    text = "$genreName TV Series",
+                                    text = genre.title(GenreContent.TV),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = MaterialTheme.colorScheme.onBackground,
@@ -1470,7 +1380,7 @@ fun BingeDashboardScreen(
                                         items(tvResults, key = { "tv_${it.tmdbId ?: it.id}" }) { item ->
                                             DiscoveryCard(item = item) { selectedDiscoveryItem = item }
                                         }
-                                        item { PullToViewAllItem { onNavigateToSectionGrid("genre_${movieGenreId}_${tvGenreId}") } }
+                                        item { PullToViewAllItem { onNavigateToSectionGrid(genre.sectionId(GenreContent.TV)) } }
                                     }
                                 }
                             }
@@ -1488,9 +1398,7 @@ fun BingeDashboardScreen(
                                         val startIndex = visibleGenreCount
                                         val endIndex = (startIndex + 4).coerceAtMost(discoveryGenres.size)
                                         visibleGenreCount = endIndex
-                                        discoveryGenres.subList(startIndex, endIndex).forEach { (_, movieId, tvId) ->
-                                            requestGenreLoad("${movieId}_${tvId}")
-                                        }
+                                        discoveryGenres.subList(startIndex, endIndex).forEach { requestGenreLoad(it.key) }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1740,9 +1648,62 @@ fun BingeDashboardScreen(
 }
 
 @Composable
+private fun LatestDiscoveryRow(
+    sectionId: String,
+    state: LatestSectionState,
+    onRetry: () -> Unit,
+    onSelect: (Show) -> Unit,
+    onViewAll: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = discoverySectionTitle(sectionId),
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        when (state) {
+            LatestSectionState.Loading -> GenreSkeleton()
+            LatestSectionState.Failed -> Text(
+                text = "Couldn't load this section. Tap to retry.",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .clickable(onClick = onRetry)
+            )
+            is LatestSectionState.Loaded -> {
+                if (state.items.isEmpty()) {
+                    Text(
+                        text = "No recent releases found.",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                } else {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(state.items, key = { it.tmdbId ?: it.id }) { item ->
+                            DiscoveryCard(item = item, showMovieReleaseDate = sectionId == "latest_movies") {
+                                onSelect(item)
+                            }
+                        }
+                        item { PullToViewAllItem(onTrigger = onViewAll) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DiscoveryCard(
     item: Show,
-    showRegionalMovieDate: Boolean = false,
+    showMovieReleaseDate: Boolean = false,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1864,7 +1825,7 @@ fun DiscoveryCard(
                 textAlign = TextAlign.Center
             )
 
-            if ((!item.isMovie() || showRegionalMovieDate) && !item.releaseDate.isNullOrBlank()) {
+            if ((!item.isMovie() || showMovieReleaseDate) && !item.releaseDate.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = item.releaseDate,

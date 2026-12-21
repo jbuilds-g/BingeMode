@@ -4,7 +4,7 @@
 
 ---
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Version](https://img.shields.io/github/v/release/jbuilds-g/BingeMode?logo=github&label=Release&cacheSeconds=3600)
 ![Platform: Android](https://img.shields.io/badge/Platform-Android-brightgreen)
 ![downloads](https://img.shields.io/github/downloads/jbuilds-g/BingeMode/total?logo=github&label=Downloads&cacheSeconds=3600)

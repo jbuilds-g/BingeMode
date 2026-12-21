@@ -81,6 +81,22 @@ interface TmdbService {
     ): TmdbTrendingTvResponse
 
     @GET("discover/movie")
+    suspend fun discoverLatestMovies(
+        @Query("api_key") apiKey: String,
+        @Query("page") page: Int,
+        @Query("primary_release_date.lte") throughDate: String,
+        @Query("sort_by") sortBy: String = "primary_release_date.desc"
+    ): TmdbDiscoverResponse
+
+    @GET("discover/tv")
+    suspend fun discoverLatestTv(
+        @Query("api_key") apiKey: String,
+        @Query("page") page: Int,
+        @Query("first_air_date.lte") throughDate: String,
+        @Query("sort_by") sortBy: String = "first_air_date.desc"
+    ): TmdbDiscoverResponse
+
+    @GET("discover/movie")
     suspend fun discoverMoviesByGenre(
         @Query("api_key") apiKey: String,
         @Query("with_genres") genreId: Int,

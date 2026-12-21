@@ -12,47 +12,31 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.jbuilds.bingemode.BuildConfig
+import com.jbuilds.bingemode.ui.components.AboutAppHeader
+import com.jbuilds.bingemode.ui.components.SettingsGroup
+import com.jbuilds.bingemode.ui.components.SettingsIcon
 import com.jbuilds.bingemode.R
 import com.jbuilds.bingemode.data.github.GitHubProfileRepository
 
 @Composable
 internal fun AboutSettingsScreen(onNavigateBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     val profile by produceState<com.jbuilds.bingemode.data.github.GitHubProfile?>(null) {
         value = GitHubProfileRepository.loadProfile()
     }
 
     SettingsPageScaffold("About BingeMode", onNavigateBack) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(horizontal = 8.dp)
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(60.dp)
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().padding(10.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("BingeMode", style = MaterialTheme.typography.titleLarge)
-                Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+        AboutAppHeader("BingeMode", BuildConfig.VERSION_NAME)
         SettingsGroup("Project") {
             SettingsLink("Source code", "View the BingeMode repository on GitHub", Icons.Rounded.Code, count = 3) {
                 uriHandler.openUri("https://github.com/jbuilds-g/BingeMode")
@@ -63,19 +47,24 @@ internal fun AboutSettingsScreen(onNavigateBack: () -> Unit) {
                 icon = Icons.Rounded.Person,
                 index = 1,
                 count = 3,
-                leadingContent = profile?.avatar?.let { avatar ->
-                    {
+                leadingContent = {
+                    val avatar = profile?.avatar
+                    if (avatar == null) {
+                        SettingsIcon(Icons.Rounded.Person, MaterialTheme.colorScheme.secondaryContainer)
+                    } else {
                         Image(
                             avatar.asImageBitmap(),
                             contentDescription = null,
-                            modifier = Modifier.size(28.dp).clip(CircleShape)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(40.dp).clip(CircleShape)
                         )
                     }
                 }
             ) { uriHandler.openUri("https://github.com/jbuilds-g") }
             SettingsLink(
                 "Licenses & credits", "Open-source license and TMDB attribution",
-                Icons.Rounded.Description, index = 2, count = 3
+                Icons.Rounded.Description, index = 2, count = 3,
+                leadingContent = { SettingsIcon(Icons.Rounded.Description, MaterialTheme.colorScheme.tertiaryContainer) }
             ) { showLicenses = true }
         }
     }
@@ -85,6 +74,9 @@ internal fun AboutSettingsScreen(onNavigateBack: () -> Unit) {
             onDismissRequest = { showLicenses = false },
             title = { Text("Licenses & credits") },
             text = {
+                val fontLicense = remember(context) {
+                    context.resources.openRawResource(R.raw.google_sans_flex_license).bufferedReader().use { it.readText() }
+                }
                 Column(
                     modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -109,6 +101,7 @@ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.""", style = MaterialTheme.typography.bodySmall)
+                    Text(fontLicense, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("Done") } }

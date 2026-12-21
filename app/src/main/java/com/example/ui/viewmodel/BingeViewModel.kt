@@ -83,6 +83,13 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
     private val _popularTvShows = MutableStateFlow<List<Show>>(emptyList())
     val popularTvShows: StateFlow<List<Show>> = _popularTvShows.asStateFlow()
 
+    private val _latestMovies = MutableStateFlow<LatestSectionState>(LatestSectionState.Loading)
+    internal val latestMovies = _latestMovies.asStateFlow()
+
+    private val _latestTvShows = MutableStateFlow<LatestSectionState>(LatestSectionState.Loading)
+    internal val latestTvShows = _latestTvShows.asStateFlow()
+    private val latestRetryJobs = mutableMapOf<String, Job>()
+
     private val _discoveryState = MutableStateFlow(DiscoveryState.RESTORING)
     val discoveryState = _discoveryState.asStateFlow()
     private var discoveryJob: Job? = null
@@ -267,6 +274,10 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
 
     fun loadDiscoveryFeed() {
         discoveryJob?.cancel()
+        latestRetryJobs.values.forEach { it.cancel() }
+        latestRetryJobs.clear()
+        _latestMovies.value = LatestSectionState.Loading
+        _latestTvShows.value = LatestSectionState.Loading
         onSearchQueryChanged("")
         discoveryJob = viewModelScope.launch {
             _trendingTvShows.value = emptyList()
@@ -296,6 +307,38 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                 _topRatedTvShows.value = topRatedTvList
                 _popularTvShows.value = popularTvList
             }.collect { _discoveryState.value = it }
+
+            // Keep the existing feed usable while the two new rows load sequentially.
+            if (_discoveryState.value == DiscoveryState.READY) {
+                loadLatestSection("latest_movies", _latestMovies)
+                loadLatestSection("latest_tv", _latestTvShows)
+            }
+        }
+    }
+
+    private suspend fun loadLatestSection(
+        sectionId: String,
+        state: MutableStateFlow<LatestSectionState>
+    ) {
+        state.value = LatestSectionState.Loading
+        val results = fetchSectionPage(sectionId, 1)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        state.value = if (results == null) LatestSectionState.Failed
+            else LatestSectionState.Loaded(results.distinctBy { it.tmdbId ?: it.id })
+    }
+
+    internal fun retryLatestSection(sectionId: String) {
+        val state = when (sectionId) {
+            "latest_movies" -> _latestMovies
+            "latest_tv" -> _latestTvShows
+            else -> return
+        }
+        if (_discoveryState.value != DiscoveryState.READY ||
+            state.value != LatestSectionState.Failed
+        ) return
+        latestRetryJobs[sectionId]?.cancel()
+        latestRetryJobs[sectionId] = viewModelScope.launch {
+            loadLatestSection(sectionId, state)
         }
     }
 
@@ -465,16 +508,16 @@ class BingeViewModel(private val repository: BingeRepository) : ViewModel() {
                         it.tmdbId !in trendingIds && it.title.lowercase().trim() !in trendingTitles
                     }
                 }
+                "latest_movies" -> repository.getLatestMovies(page)
+                "latest_tv" -> repository.getLatestTv(page)
                 "trending_movies" -> repository.getTrendingMovies(page)
                 "top_rated_movies" -> repository.getTopRatedMovies(page)
                 "trending_tv" -> repository.getTrendingTv(page)
                 "top_rated_tv" -> repository.getTopRatedTv(page)
                 "popular_tv" -> repository.getPopularTv(page)
                 else -> {
-                    if (sectionId.startsWith("genre_")) {
-                        val genreIds = sectionId.removePrefix("genre_").split("_").mapNotNull { it.toIntOrNull() }
-                        if (genreIds.size == 2) repository.getGenreDiscoveries(genreIds[0], genreIds[1], page) else emptyList()
-                    } else emptyList()
+                    val request = genreRequest(sectionId) ?: return emptyList()
+                    request.fetchPage(page, repository::getGenreMovies, repository::getGenreTv)
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
